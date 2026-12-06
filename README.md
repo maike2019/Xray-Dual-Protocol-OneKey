@@ -74,7 +74,7 @@ TLS 证书   : 有效 / 未安装或无效
 
 ### 备份与恢复范围
 
-备份包括：Xray 主配置、项目状态文件、Xray-core 二进制（如已安装）、GeoIP/GeoSite 数据文件、Xray systemd 主服务/模板单元、项目 systemd drop-in、项目 Nginx 配置、TLS 证书/私钥和证书 reload hook。备份文件仅 root 可读写，并生成 SHA256 校验文件；备份格式标记用于兼容旧版仅包含项目配置的备份。
+备份包括：Xray 主配置、项目状态文件、Xray-core 二进制（如已安装）、GeoIP/GeoSite 数据文件、Xray systemd 主服务/模板单元、Xray systemd 主服务单元及完整 drop-in 目录、logrotate 规则、项目 Nginx 配置、TLS 证书/私钥和证书 reload hook。备份文件仅 root 可读写，并生成 SHA256 校验文件；备份格式标记用于兼容旧版仅包含项目配置的备份。
 
 恢复前会先备份当前受管理文件，并校验状态 JSON、Xray 配置（仅在核心已安装时）、Nginx 配置；恢复核心文件后会执行 systemd daemon-reload，并按恢复后的核心/服务状态重启和检查。校验或服务恢复失败时尝试回滚配置、核心程序和 Geo 数据。
 

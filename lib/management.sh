@@ -265,7 +265,7 @@ mgr_modify(){
      if [[ -n "$port_lines" ]]; then
        port_processes=$(listener_processes "$value")
        if [[ "$port_processes" != "nginx" ]]; then
-         printf '%s\\n' "$port_lines" >&2
+         printf '%s\n' "$port_lines" >&2
          rm -f "$tmp" "$st"; echo "新端口已被非 Nginx 服务占用，未修改任何配置"; return 1
        fi
      fi

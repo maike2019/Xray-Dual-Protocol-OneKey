@@ -176,7 +176,7 @@ mgr_backup(){
  rm -f "$manifest_tmp"
  chmod 600 "$f"; sha256sum "$f" >"$f.sha256"; chmod 600 "$f.sha256"
  echo "备份完成：$f"
- echo "包含：Xray 配置/状态、核心程序与 Geo 数据（如已安装）、systemd 单元、Nginx 配置、TLS 证书及续期 Hook。"
+ echo "包含：Xray 配置/状态、静态伪装网站（如已部署）、核心程序与 Geo 数据（如已安装）、systemd 单元、Nginx 配置、TLS 证书及续期 Hook。"
  echo "备份包含 UUID、REALITY 私钥和 TLS 私钥，请妥善保管"
 }
 mgr_restore_core_test(){ [[ ! -x /usr/local/bin/xray ]] || xray_test >/dev/null 2>&1; }

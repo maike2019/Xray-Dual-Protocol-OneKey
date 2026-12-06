@@ -17,6 +17,11 @@ done
 
 grep -q '^PROJECT_VERSION=2.1.2-dev$' "$SCRIPT"
 grep -Fq 'new_uuid(){' "$SCRIPT"
+grep -Fq 'ensure_nginx_public_port(){' "$SCRIPT"
+grep -Fq '.nginx_port=$p' "$SCRIPT"
+grep -Fq 'listen $np ssl http2' "$SCRIPT"
+grep -Fq 'VPS 监听端口' "$SCRIPT"
+grep -Fq '"log":($cfg.log // {})' "$SCRIPT"
 grep -Fq 'xray uuid' "$SCRIPT"
 grep -q 'source "$MANAGEMENT_LIB"' "$SCRIPT"
 grep -q 'Xray 重启/运行检查失败，已恢复原配置' "$SCRIPT"

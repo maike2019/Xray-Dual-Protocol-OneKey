@@ -50,7 +50,7 @@ grep -Fq 'FIELDNOTES' "$ROOT/site/index.html"
 grep -Fq 'docs/STATIC_SITE.md' "$ROOT/README.md"
 grep -Fq '/var/www/xray-dual-site/' "$ROOT/docs/STATIC_SITE.md"
 grep -Fq '/var/www/xray-acme/' "$ROOT/docs/STATIC_SITE.md"
-grep -Fq 'connect-src '\\''none'\\'';' "$ROOT/docs/STATIC_SITE.md"
+grep -Fq "connect-src 'none'" "$ROOT/docs/STATIC_SITE.md"
 grep -Fq 'WebGL 实际渲染' "$ROOT/docs/STATIC_SITE.md"
 grep -Fq 'getContext('\''webgl2' "$ROOT/site/fluid.js"
 if command -v node >/dev/null 2>&1; then node --check "$ROOT/site/fluid.js"; fi

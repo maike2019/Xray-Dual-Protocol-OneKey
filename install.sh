@@ -507,6 +507,7 @@ EOF
 # Shared public HTTPS listener for both WS-Nginx and XHTTP-Nginx inbounds.
 # The selected value is persisted in state.json and reused for both frontends.
 # Both the generated Nginx server block and saved VLESS URIs read this value.
+# The management panel can change this shared port later without reinstalling either inbound.
 NGINX_PUBLIC_PORT=443
 ensure_nginx_public_port(){
   local saved lines processes

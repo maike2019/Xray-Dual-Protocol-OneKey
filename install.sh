@@ -522,6 +522,7 @@ ensure_nginx_public_port(){
     ui_title "========== Nginx 公网连接端口设置 ==========" >&2
     ui_info "这是 V2RayN 实际连接 VPS 时使用的公网端口；WS 和 XHTTP 两种 Nginx 前置配置共用此端口。" >&2
     ui_info "默认端口为 443；直接回车使用默认端口。首次设置后，另一种 Nginx 前置配置会自动沿用。" >&2
+    ui_info "如使用自定义端口，请确认 VPS 防火墙和云服务商安全组已放行对应 TCP 端口。" >&2
     ask_port_input NGINX_PUBLIC_PORT "Nginx 公网监听端口" "443"
   fi
   valid_port "$NGINX_PUBLIC_PORT" || die "Nginx 公网端口无效：请输入 1–65535 之间的数字"

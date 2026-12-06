@@ -15,7 +15,7 @@ for needle in 'grpc_pass unix:' 'RuntimeDirectory=xray-dual' 'nginx_aggregate' '
   grep -Fq "$needle" "$SCRIPT"
 done
 
-grep -q '^PROJECT_VERSION=2.1.3-dev
+grep -q '^PROJECT_VERSION=2.1.3-dev$' "$SCRIPT"
 grep -Fq 'new_uuid(){' "$SCRIPT"
 grep -Fq 'ensure_nginx_public_port(){' "$SCRIPT"
 grep -Fq '.nginx_port=$p' "$SCRIPT"

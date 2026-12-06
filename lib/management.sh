@@ -191,13 +191,69 @@ mgr_restore(){
  echo "[安全] 先自动备份当前配置，再执行恢复"
  mgr_backup || { echo "恢复前自动备份失败，取消恢复"; return 1; }
  (cd "$MGR_BACKUPS" && sha256sum -c "$(basename "$selected").sha256") || return 1
- while IFS= read -r p; do case "$p" in usr/local/etc/xray/config.json|etc/xray-dual-protocol/state.json|etc/nginx/conf.d/xray-dual.conf|ssl/xray.crt|ssl/xray.key|etc/systemd/system/xray.service.d/dual-protocol.conf|usr/local/sbin/xray-dual-cert-reload) ;; *) echo "备份含非预期路径 $p"; return 1;; esac; done < <(tar -tzf "$selected") || return 1
+ while IFS= read -r p; do case "$p" in usr/local/bin/xray|usr/local/share/xray/geoip.dat|usr/local/share/xray/geosite.dat|etc/systemd/system/xray.service|etc/systemd/system/xray@.service|usr/local/etc/xray/config.json|etc/xray-dual-protocol/state.json|etc/nginx/conf.d/xray-dual.conf|ssl/xray.crt|ssl/xray.key|etc/systemd/system/xray.service.d/dual-protocol.conf|usr/local/sbin/xray-dual-cert-reload|xray-dual-protocol-backup-manifest.txt) ;; *) echo "备份含非预期路径 $p"; return 1;; esac; done < <(tar -tzf "$selected") || return 1
  tmp=$(mktemp -d); old=$(mktemp -d); tar -xzf "$selected" -C "$tmp" || { rm -rf "$tmp" "$old"; return 1; }
- for p in usr/local/etc/xray/config.json etc/xray-dual-protocol/state.json etc/nginx/conf.d/xray-dual.conf ssl/xray.crt ssl/xray.key etc/systemd/system/xray.service.d/dual-protocol.conf usr/local/sbin/xray-dual-cert-reload; do [[ -f "/$p" ]] && install -D -m 600 "/$p" "$old/$p"; done
+ for p in usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat etc/systemd/system/xray.service etc/systemd/system/xray@.service usr/local/etc/xray/config.json etc/xray-dual-protocol/state.json etc/nginx/conf.d/xray-dual.conf ssl/xray.crt ssl/xray.key etc/systemd/system/xray.service.d/dual-protocol.conf usr/local/sbin/xray-dual-cert-reload; do [[ -f "/$p" ]] && install -D -m 600 "/$p" "$old/$p"; done
  if ! mgr_restore_files "$tmp" || ! jq -e '.inbounds|type=="object"' "$STATE_FILE" >/dev/null || ! xray_test >/dev/null 2>&1 || ! nginx -t >/dev/null 2>&1; then mgr_restore_files "$old" || true; rm -rf "$tmp" "$old"; echo "恢复校验失败，已尝试回滚"; return 1; fi
  systemctl daemon-reload
  if ! systemctl restart xray || ! systemctl is-active --quiet xray || { systemctl is-active --quiet nginx && ! systemctl reload nginx; }; then mgr_restore_files "$old" || true; systemctl daemon-reload; xray_test >/dev/null 2>&1 && systemctl restart xray >/dev/null 2>&1 || true; nginx -t >/dev/null 2>&1 && systemctl reload nginx >/dev/null 2>&1 || true; rm -rf "$tmp" "$old"; echo "服务恢复失败，已尝试回滚"; return 1; fi
  rm -rf "$tmp" "$old"; echo "备份恢复完成"
+}
+mgr_xray_version(){
+ if [[ -x /usr/local/bin/xray ]]; then /usr/local/bin/xray version 2>/dev/null | head -n 1; else echo "未安装"; fi
+}
+mgr_core_snapshot(){
+ local d="$1" p; mkdir -p "$d"
+ for p in usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat; do [[ -f "/$p" ]] && install -D -m 755 "/$p" "$d/$p" || :; done
+}
+mgr_core_rollback(){
+ local d="$1" p
+ for p in usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat; do if [[ -f "$d/$p" ]]; then install -D -m 755 "$d/$p" "/$p"; else rm -f "/$p"; fi; done
+ systemctl daemon-reload
+ xray_test >/dev/null 2>&1 && systemctl restart xray >/dev/null 2>&1 && systemctl is-active --quiet xray
+}
+mgr_update_core(){
+ local installer snapshot before after answer
+ [[ -x /usr/local/bin/xray ]] || { ui_error "未检测到 /usr/local/bin/xray，无法执行原地更新"; return 1; }
+ [[ -s "$CONF" ]] || { ui_error "Xray 配置不存在，拒绝更新"; return 1; }
+ before=$(mgr_xray_version); ui_title "========== 更新 Xray-core =========="; ui_info "当前版本：$before"
+ ui_warn "仅更新官方稳定版核心及随包 Geo 数据；保留现有配置、七种入站、状态文件和 systemd 服务定义。"
+ ui_warn "如果 SSH 本身经由此 Xray 节点连接，更新重启可能中断当前会话，请先准备备用连接。"
+ installer=$(mktemp); snapshot=$(mktemp -d)
+ if ! curl -fsSL --retry 3 https://github.com/XTLS/Xray-install/raw/main/install-release.sh -o "$installer"; then rm -f "$installer"; rm -rf "$snapshot"; ui_error "下载官方 Xray 安装脚本失败"; return 1; fi
+ chmod 700 "$installer"; ui_info "正在查询官方最新稳定版..."
+ if ! bash "$installer" check; then rm -f "$installer"; rm -rf "$snapshot"; ui_error "查询更新失败，请检查 VPS 到 GitHub 的网络连接"; return 1; fi
+ read -rp "确认备份并更新到最新稳定版？[y/N] " answer
+ [[ "$answer" == [yY] ]] || { rm -f "$installer"; rm -rf "$snapshot"; ui_info "已取消更新"; return 0; }
+ mgr_backup || { rm -f "$installer"; rm -rf "$snapshot"; ui_error "更新前项目备份失败，取消更新"; return 1; }
+ mgr_core_snapshot "$snapshot"; ui_info "开始更新 Xray-core..."
+ if bash "$installer" install --no-update-service && command -v xray >/dev/null 2>&1 && xray_test >/dev/null 2>&1 && systemctl restart xray && systemctl is-active --quiet xray; then
+   after=$(mgr_xray_version); rm -f "$installer"; rm -rf "$snapshot"; ui_ok "Xray-core 更新成功"; ui_info "更新前：$before"; ui_info "更新后：$after"; return 0
+ fi
+ ui_error "更新后配置测试或服务运行检查失败，正在恢复旧核心..."
+ if mgr_core_rollback "$snapshot"; then ui_ok "旧核心已恢复，Xray 服务已重新运行"; else ui_error "自动恢复未能确认服务正常，请立即检查 systemctl status xray 和 journalctl -u xray"; fi
+ rm -f "$installer"; rm -rf "$snapshot"; return 1
+}
+mgr_uninstall_core(){
+ local installer dropin_tmp confirm
+ [[ -x /usr/local/bin/xray ]] || { ui_warn "未检测到 Xray-core 可执行文件"; return 1; }
+ ui_title "========== 卸载 Xray-core =========="
+ ui_warn "此操作会停止并移除 Xray 核心程序及其 systemd 服务单元，七种节点将全部停止。"
+ ui_info "保留项目配置、七种入站登记、UUID、REALITY 密钥、客户端链接、Nginx 配置、TLS 证书、续期 Hook 和项目管理脚本。"
+ ui_info "卸载前会创建完整项目备份；不会使用官方安装器的 --purge 参数。"
+ read -rp "如确认卸载，请输入 UNINSTALL XRAY： " confirm
+ [[ "$confirm" == "UNINSTALL XRAY" ]] || { ui_info "确认内容不匹配，已取消"; return 0; }
+ mgr_backup || { ui_error "卸载前备份失败，取消卸载"; return 1; }
+ installer=$(mktemp); dropin_tmp=$(mktemp)
+ if ! curl -fsSL --retry 3 https://github.com/XTLS/Xray-install/raw/main/install-release.sh -o "$installer"; then rm -f "$installer" "$dropin_tmp"; ui_error "下载官方卸载脚本失败"; return 1; fi
+ chmod 700 "$installer"
+ if [[ -f /etc/systemd/system/xray.service.d/dual-protocol.conf ]]; then cp -a /etc/systemd/system/xray.service.d/dual-protocol.conf "$dropin_tmp"; fi
+ systemctl stop xray >/dev/null 2>&1 || true
+ if ! bash "$installer" remove; then [[ -s "$dropin_tmp" ]] && install -D -m 644 "$dropin_tmp" /etc/systemd/system/xray.service.d/dual-protocol.conf; systemctl daemon-reload; rm -f "$installer" "$dropin_tmp"; ui_error "官方卸载程序返回失败；请检查 Xray 服务状态"; return 1; fi
+ [[ -s "$dropin_tmp" ]] && install -D -m 644 "$dropin_tmp" /etc/systemd/system/xray.service.d/dual-protocol.conf
+ systemctl daemon-reload; rm -f "$installer" "$dropin_tmp"
+ if [[ ! -e /usr/local/bin/xray ]] && ! systemctl list-unit-files | grep -q "^xray\.service"; then ui_ok "Xray-core 已卸载"; ui_info "项目配置、状态、证书和 Nginx 文件已保留；重新安装核心后可继续使用。"; return 0; fi
+ ui_error "卸载后仍检测到 Xray 程序或服务单元，请检查卸载结果"; return 1
 }
 mgr_modify(){
  mgr_select || return
@@ -341,10 +397,10 @@ menu_v2(){
   echo; ui_section "========== 配置管理 =========="; ui_menu "3. 查看所有配置"; ui_menu "4. 修改已有配置"; ui_menu "5. 卸载单项配置"; ui_menu "6. 输出客户端链接"; ui_menu "7. 显示二维码"
   echo; ui_section "========== 服务管理 =========="; ui_menu "8. 启动 / 停止 / 重启"; ui_menu "9. 查看运行日志"; ui_menu "10. 配置健康检查"
   echo; ui_section "========== 证书与备份 =========="; ui_menu "11. 证书状态与续期检查"; ui_menu "12. 备份配置"; ui_menu "13. 恢复配置"
-  echo; ui_section "========== Xray 高级优化 =========="; ui_menu "14. 应用 DNS、流量嗅探与路由优化"; echo; ui_menu "0. 退出"
+  echo; ui_section "========== Xray 高级优化 =========="; ui_menu "14. 应用 DNS、流量嗅探与路由优化"; ui_menu "15. 更新 Xray-core"; ui_menu "16. 卸载 Xray-core"; echo; ui_menu "0. 退出"
   ui_prompt "请选择操作: "
   read -r c
-  case "$c" in 1) mgr_install;; 2) all_v2;; 3) mgr_list;; 4) mgr_modify;; 5) mgr_remove;; 6) mgr_links;; 7) mgr_qr;; 8) mgr_services;; 9) mgr_logs;; 10) mgr_health;; 11) mgr_cert;; 12) mgr_backup;; 13) mgr_restore;; 14) apply_runtime_optimizations;; 0) echo "退出管理菜单"; return 0;; *) echo "无效选项";; esac
+  case "$c" in 1) mgr_install;; 2) all_v2;; 3) mgr_list;; 4) mgr_modify;; 5) mgr_remove;; 6) mgr_links;; 7) mgr_qr;; 8) mgr_services;; 9) mgr_logs;; 10) mgr_health;; 11) mgr_cert;; 12) mgr_backup;; 13) mgr_restore;; 14) apply_runtime_optimizations;; 15) mgr_update_core;; 16) mgr_uninstall_core;; 0) echo "退出管理菜单"; return 0;; *) echo "无效选项";; esac
   echo; read -rp "按回车返回主菜单..." _
  done
 }

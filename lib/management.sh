@@ -241,7 +241,7 @@ mgr_update_core(){
  rm -f "$installer"; rm -rf "$snapshot"; return 1
 }
 mgr_uninstall_core(){
- local installer dropin_tmp confirm
+ local installer dropin_tmp confirm p
  [[ -x /usr/local/bin/xray ]] || { ui_warn "未检测到 Xray-core 可执行文件"; return 1; }
  ui_title "========== 卸载 Xray-core =========="
  ui_warn "此操作会停止并移除 Xray 核心程序及其 systemd 服务单元，七种节点将全部停止。"
@@ -253,14 +253,19 @@ mgr_uninstall_core(){
  installer=$(mktemp); dropin_tmp=$(mktemp -d)
  if ! curl -fsSL --retry 3 https://github.com/XTLS/Xray-install/raw/main/install-release.sh -o "$installer"; then rm -f "$installer"; rm -rf "$dropin_tmp"; ui_error "下载官方卸载脚本失败"; return 1; fi
  chmod 700 "$installer"
- for p in /etc/systemd/system/xray.service.d /etc/systemd/system/xray@.service.d; do [[ -d "$p" ]] && cp -a "$p" "$dropin_tmp/"; done
+ for p in usr/local/bin/xray usr/local/share/xray etc/systemd/system/xray.service etc/systemd/system/xray@.service etc/systemd/system/xray.service.d etc/systemd/system/xray@.service.d; do if [[ -e "/$p" ]]; then mkdir -p "$dropin_tmp/$(dirname "$p")"; cp -a "/$p" "$dropin_tmp/$p"; fi; done
  if [[ -f /etc/logrotate.d/xray ]]; then cp -a /etc/logrotate.d/xray "$dropin_tmp/logrotate-xray"; fi
  systemctl stop xray >/dev/null 2>&1 || true
- if ! bash "$installer" remove; then for p in xray.service.d xray@.service.d; do [[ -d "$dropin_tmp/$p" ]] && cp -a "$dropin_tmp/$p" /etc/systemd/system/; done
-   [[ -f "$dropin_tmp/logrotate-xray" ]] && install -D -m 644 "$dropin_tmp/logrotate-xray" /etc/logrotate.d/xray; systemctl daemon-reload; rm -f "$installer" "$dropin_tmp"; ui_error "官方卸载程序返回失败；请检查 Xray 服务状态"; return 1; fi
- for p in xray.service.d xray@.service.d; do [[ -d "$dropin_tmp/$p" ]] && cp -a "$dropin_tmp/$p" /etc/systemd/system/; done
+ if ! bash "$installer" remove; then
+   for p in usr/local/bin/xray usr/local/share/xray etc/systemd/system/xray.service etc/systemd/system/xray@.service; do if [[ -e "$dropin_tmp/$p" ]]; then mkdir -p "/$(dirname "$p")"; cp -a "$dropin_tmp/$p" "/$p"; fi; done
+   for p in etc/systemd/system/xray.service.d etc/systemd/system/xray@.service.d; do if [[ -d "$dropin_tmp/$p" ]]; then mkdir -p /etc/systemd/system; cp -a "$dropin_tmp/$p" /etc/systemd/system/; fi; done
+   [[ -f "$dropin_tmp/logrotate-xray" ]] && install -D -m 644 "$dropin_tmp/logrotate-xray" /etc/logrotate.d/xray
+   systemctl daemon-reload; xray_test >/dev/null 2>&1 && systemctl restart xray >/dev/null 2>&1 || true
+   rm -f "$installer"; rm -rf "$dropin_tmp"; ui_error "官方卸载程序返回失败；已尝试恢复核心文件和服务，请检查 Xray 状态"; return 1
+ fi
+ for p in etc/systemd/system/xray.service.d etc/systemd/system/xray@.service.d; do if [[ -d "$dropin_tmp/$p" ]]; then cp -a "$dropin_tmp/$p" /etc/systemd/system/; fi; done
  [[ -f "$dropin_tmp/logrotate-xray" ]] && install -D -m 644 "$dropin_tmp/logrotate-xray" /etc/logrotate.d/xray
- systemctl daemon-reload; rm -f "$installer" "$dropin_tmp"
+ systemctl daemon-reload; rm -f "$installer"; rm -rf "$dropin_tmp"
  if [[ ! -e /usr/local/bin/xray ]] && ! systemctl list-unit-files | grep -q "^xray\.service"; then ui_ok "Xray-core 已卸载"; ui_info "项目配置、状态、证书和 Nginx 文件已保留；重新安装核心后可继续使用。"; return 0; fi
  ui_error "卸载后仍检测到 Xray 程序或服务单元，请检查卸载结果"; return 1
 }

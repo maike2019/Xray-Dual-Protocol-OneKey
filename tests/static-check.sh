@@ -34,6 +34,7 @@ grep -Fq 'expected_js="10331dc2381ca8aba1fce49cd3c25fa98e3f6294"' "$SCRIPT"
 grep -Fq 'mv "$tmp" "$SITE_ROOT"' "$SCRIPT"
 grep -Fq 'location = /styles.css' "$SCRIPT"
 grep -Fq 'location = /fluid.js' "$SCRIPT"
+[[ $(grep -Fc 'try_files \\$uri =404;' "$SCRIPT") -eq 4 ]]
 grep -Fq 'location / { return 404; }' "$SCRIPT"
 grep -Fq 'if [[ -d "$d/var/www/xray-dual-site" ]]' "$MANAGER"
 grep -Fq 'MIT License' "$ROOT/site/LICENSE"

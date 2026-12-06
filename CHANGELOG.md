@@ -7,7 +7,7 @@
 - 网站由本地 HTML、CSS、JavaScript 构成，不需要 PHP、数据库、CMS、后台、第三方 CDN、远程字体或统计服务。
 - 增加尊重系统减少动态效果偏好的处理；不支持 WebGL 2 时仍可阅读页面内容。
 - Nginx 首页、CSS 和 JavaScript 使用精确路径匹配；未知路径仍返回 404，WS/XHTTP 转发路径保持原样。
-- 增加静态资源 Git blob SHA-1 完整性校验、部署前外部请求特征检查、原子目录切换、重复部署跳过机制、root 所有权及只读文件权限。
+- 增加静态资源 Git blob SHA-1 完整性校验、部署前外部请求特征检查、暂存目录替换及失败回滚、重复部署跳过机制、root 所有权及只读文件权限。
 - 增加 CSP、X-Content-Type-Options、X-Frame-Options、Referrer-Policy 和 Permissions-Policy 安全响应头。
 - 项目备份/恢复与健康检查纳入静态网站目录。
 

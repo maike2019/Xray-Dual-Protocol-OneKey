@@ -489,7 +489,7 @@ deploy_static_site(){
     case "$file" in
       index.html) expected="a84cfb5c29eee93f1031453cb945be4de3663991";;
       styles.css) expected="77fa84d8e9a391ca8f8f2d971d6eebe555edd63e";;
-      fluid.js) expected="d290ed5ca2b4b28cbc8f4fa70d593aac5fdb68a0";;
+      fluid.js) expected="7963166b636648dea1fd64761ac8353a5cf1e30b";;
     esac
     if ! curl -fsSL --retry 3 --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 30 "$SITE_BASE_URL/$file" -o "$tmp/$file"; then
       echo "[ERROR] 下载静态网站文件失败：$file" >&2; rm -rf "$tmp"; return 1

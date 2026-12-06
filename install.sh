@@ -278,7 +278,9 @@ acme_setup(){
 }
 normalize_domain_input(){
   local value="$1"
-  value="${value//
+  value=$(printf '%s' "$value" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+  printf '%s' "\${value,,}"
+}
 # Extract Xray CLI fields across both legacy and current x25519 output labels.
 # Examples supported: "Private key:" / "Public key:" and "PrivateKey:" / "Password:".
 xray_output_field(){

@@ -70,12 +70,12 @@ WS-Nginx（1/7）和 XHTTP-Nginx（7/7）共用同一个 HTTPS 首页。首次�
 - ACME HTTP-01 验证仍独立使用 `/var/www/xray-acme`，两者不会混用。
 - 仅 `/`、`/styles.css` 和 `/fluid.js` 提供静态文件；其他未匹配路径继续返回 404。
 - WS 和 XHTTP 各自的随机路径优先按原 Nginx 规则转发，首页不会接管代理流量。
-- 不安装 PHP、数据库、WordPress/CMS 或后台；不加载远程 CDN、字体、统计、分析或广告脚本。浏览器端动画不发起网络请求。
+- 不安装 PHP、数据库、WordPress/CMS 或后台；不加载远程 CDN、字体、统计、分析或广告脚本。流体引擎作为本地 JavaScript 文件提供，浏览器端动画不发起网络请求。
 - 静态资源下载后会核对 Git blob SHA-1，并检查常见远程请求代码特征；网站文件由 root 管理，目录为 755、文件为 644。
 - 设置严格的内容安全策略和常见安全响应头。浏览器不支持 WebGL 2 时仍能显示正文；启用“减少动态效果”时背景动画停止。
 - 单独卸载 WS-Nginx 或 XHTTP-Nginx 时保留另一项仍使用的网站。网站目录会保留，不随单项卸载自动删除。
 
-该页面是本项目原创静态实现，不依赖 PavelDoGreat/WebGL-Fluid-Simulation 或其他第三方运行时代码；因此没有引入其 Google Analytics。静态页面仍需按浏览器和 Nginx 版本进行实际验收，安全响应头也不能替代系统更新和服务器加固。
+页面文案与布局为本项目原创；流体模拟核心基于 [PavelDoGreat/WebGL-Fluid-Simulation](https://github.com/PavelDoGreat/WebGL-Fluid-Simulation) 的 MIT 许可代码，并保留原始版权声明。已移除其 Google Analytics、移动应用推广、外部社交/应用链接和 dat.GUI 控制面板；不加载上游在线演示的任何远程资源。第三方许可见 `site/THIRD-PARTY-NOTICES`。静态页面仍需按浏览器和 Nginx 版本进行实际验收，安全响应头也不能替代系统更新和服务器加固。
 
 ### 配置修改范围
 

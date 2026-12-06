@@ -15,7 +15,14 @@ for needle in 'grpc_pass unix:' 'RuntimeDirectory=xray-dual' 'nginx_aggregate' '
   grep -Fq "$needle" "$SCRIPT"
 done
 
-grep -Fq 'PROJECT_VERSION=2.1.5-dev' "$SCRIPT"
+grep -Fq 'PROJECT_VERSION=2.1.6-dev' "$SCRIPT"
+grep -Fq 'protocol_full_name(){' "$SCRIPT"
+for full_name in 'VLESS + WS + TLS + Nginx' 'VLESS + TCP + REALITY + Vision' 'VLESS + TCP + TLS + Vision' 'VLESS + TCP + TLS' 'VLESS + XHTTP + REALITY' 'VLESS + XHTTP + TLS' 'VLESS + XHTTP + TLS + Nginx'; do
+  grep -Fq "$full_name" "$SCRIPT"
+done
+grep -Fq 'protocol_full_name "$t"' "$MANAGER"
+grep -Fq 'www.calstatela.edu' "$SCRIPT"
+! grep -Fq 'www.microsoft.com' "$SCRIPT"
 grep -Fq 'new_uuid(){' "$SCRIPT"
 grep -Fq 'xray uuid' "$SCRIPT"
 grep -q 'source "$MANAGEMENT_LIB"' "$SCRIPT"

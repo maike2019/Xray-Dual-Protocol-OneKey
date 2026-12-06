@@ -505,6 +505,7 @@ EOF
   fi
 }
 # Shared public HTTPS listener for both WS-Nginx and XHTTP-Nginx inbounds.
+# The selected value is persisted in state.json and reused for both frontends.
 NGINX_PUBLIC_PORT=443
 ensure_nginx_public_port(){
   local saved lines processes

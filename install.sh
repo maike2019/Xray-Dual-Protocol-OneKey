@@ -992,4 +992,18 @@ mkdir -p "$(dirname "$MANAGEMENT_LIB")"
 curl -fsSL --retry 3 "https://raw.githubusercontent.com/maike2019/Xray-Dual-Protocol-OneKey/feature/seven-inbound-modes/lib/management.sh" -o "$MANAGEMENT_LIB"
 chmod 600 "$MANAGEMENT_LIB"
 source "$MANAGEMENT_LIB"
+# Reconcile existing Nginx frontends on script upgrades so an already-installed
+# WS/XHTTP node receives the new static homepage without requiring reinstall.
+if has ws-nginx || has xhttp-nginx; then
+  if ! deploy_static_site; then
+    ui_warn "静态伪装网站部署失败；现有 Nginx 配置未修改。请检查 GitHub 网络连接后重新运行脚本"
+  elif ! grep -Fq "root $SITE_ROOT;" "$NGINX" ||
+       ! grep -Fq 'location = / {' "$NGINX" ||
+       ! grep -Fq 'location = /styles.css' "$NGINX" ||
+       ! grep -Fq 'location = /fluid.js' "$NGINX" ||
+       ! grep -Fq 'Content-Security-Policy' "$NGINX"; then
+    ui_info "检测到已有 Nginx 前置配置，正在部署/补齐静态首页路由..."
+    nginx_aggregate || ui_warn "首页路由更新失败；Nginx 配置已尝试回滚，请检查 Nginx 状态"
+  fi
+fi
 menu_v2

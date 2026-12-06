@@ -27,7 +27,6 @@ SOFTWARE.
 // Simulation section
 
 const canvas = document.getElementsByTagName('canvas')[0];
-resizeCanvas();
 
 let config = {
     SIM_RESOLUTION: 128,
@@ -1069,6 +1068,7 @@ function updateKeywords () {
     displayMaterial.setKeywords(displayKeywords);
 }
 
+resizeCanvas();
 updateKeywords();
 initFramebuffers();
 multipleSplats(parseInt(Math.random() * 20) + 5);

@@ -196,6 +196,7 @@ mgr_modify(){
  [[ "$MGR_TAG" == xhttp-nginx ]] || echo "2. 修改监听端口（WS-Nginx 为本机内部端口）"
  case "$MGR_TAG" in ws-nginx|xhttp-reality|xhttp-tls|xhttp-nginx) echo "3. 修改传输路径";; esac
  case "$MGR_TAG" in tcp-reality-vision|xhttp-reality) echo "4. 修改 REALITY dest / SNI"; echo "5. 重新生成 REALITY 密钥和 Short ID";; esac
+ case "$MGR_TAG" in ws-nginx|xhttp-nginx) echo "6. 修改共享 Nginx 公网监听端口（WS / XHTTP 前置共用）";; esac
  read -rp "选择（0 返回）: " choice
  [[ "$choice" == 0 ]] && return
  local tmp st value tag="$MGR_TAG" oldport dest dp sni sid
@@ -247,6 +248,39 @@ mgr_modify(){
    reality_keys; sid=$(openssl rand -hex 8)
    jq --arg t "$tag" --arg pk "$R_PRIV" --arg sid "$sid" '.inbounds|=map(if .tag==$t then (.streamSettings.realitySettings.privateKey=$pk | .streamSettings.realitySettings.shortIds=[$sid]) else . end)' "$CONF" >"$tmp"
    jq --arg t "$tag" --arg pbk "$R_PUB" --arg sid "$sid" '.inbounds[$t].pbk=$pbk|.inbounds[$t].sid=$sid|.inbounds[$t].link=""' "$STATE_FILE" >"$st"
+   ;;
+  6)
+   [[ "$tag" == ws-nginx || "$tag" == xhttp-nginx ]] || { rm -f "$tmp" "$st"; echo "共享 Nginx 公网端口仅适用于 WS-Nginx / XHTTP-Nginx"; return 1; }
+   oldport=$(jq -r '.nginx_port // 443' "$STATE_FILE")
+   ui_title "========== 修改共享 Nginx 公网端口 ==========" >&2
+   ui_info "WS-Nginx 和 XHTTP-Nginx 使用同一个公网 HTTPS 端口。" >&2
+   ui_info "修改后会同步更新 Nginx 监听、HTTP 跳转和两种协议的客户端链接。" >&2
+   ui_info "请确认新端口已在 VPS 防火墙和云安全组放行。" >&2
+   ask_port_input value "Nginx 公网监听端口" "$oldport"
+   valid_port "$value" || { rm -f "$tmp" "$st"; echo "端口无效，请输入 1–65535 之间的数字"; return 1; }
+   value=$((10#$value))
+   if [[ "$value" != "$oldport" ]]; then
+     local port_lines port_processes
+     port_lines=$(port_listener_lines "$value")
+     if [[ -n "$port_lines" ]]; then
+       port_processes=$(listener_processes "$value")
+       if [[ "$port_processes" != "nginx" ]]; then
+         printf '%s\\n' "$port_lines" >&2
+         rm -f "$tmp" "$st"; echo "新端口已被非 Nginx 服务占用，未修改任何配置"; return 1
+       fi
+     fi
+   fi
+   manager_txn_snapshot
+   if ! jq --argjson p "$value" '.nginx_port=$p | (if .inbounds["ws-nginx"] then .inbounds["ws-nginx"].link="" else . end) | (if .inbounds["xhttp-nginx"] then .inbounds["xhttp-nginx"].link="" else . end)' "$STATE_FILE" >"$st" || ! install -m 600 "$st" "$STATE_FILE" || ! nginx_aggregate; then
+     manager_txn_rollback; rm -f "$tmp" "$st"; echo "Nginx 公网端口修改失败，已尝试回滚"; return 1
+   fi
+   manager_txn_commit
+   rm -f "$tmp" "$st"
+   refresh_saved_links
+   ui_ok "共享 Nginx 公网端口已更新为 $value"
+   echo "当前配置的客户端链接："
+   for local_tag in ws-nginx xhttp-nginx; do has "$local_tag" && make_saved_link "$local_tag"; done
+   return 0
    ;;
   *) rm -f "$tmp" "$st"; echo "无效选项"; return 1;;
  esac

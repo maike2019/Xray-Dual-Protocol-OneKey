@@ -66,7 +66,8 @@ mgr_links(){
  for t in "${MGR_TAGS[@]}"; do
    has "$t" || continue
    if ! jq -e --arg t "$t" '.inbounds[]?|select(.tag==$t)' "$CONF" >/dev/null 2>&1; then echo "[$t] 状态异常：Xray 入站缺失"; continue; fi
-   echo "[$t]"; make_saved_link "$t" || echo "链接生成失败"
+   printf '[%s]\n' "$(protocol_full_name "$t")"
+    make_saved_link "$t" || echo "链接生成失败"
  done
 }
 mgr_qr(){
@@ -76,7 +77,8 @@ mgr_qr(){
    has "$t" || continue
    jq -e --arg t "$t" '.inbounds[]?|select(.tag==$t)' "$CONF" >/dev/null 2>&1 || { echo "[$t] 状态异常，跳过"; continue; }
    l=$(make_saved_link "$t") || { echo "[$t] 链接生成失败"; continue; }
-   echo "[$t]"; qrencode -t ANSIUTF8 -m 1 "$l"
+   printf '[%s]\n' "$(protocol_full_name "$t")"
+    qrencode -t ANSIUTF8 -m 1 "$l"
  done
 }
 mgr_services(){

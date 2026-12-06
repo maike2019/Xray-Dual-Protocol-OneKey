@@ -3,9 +3,9 @@
 ## [2.1.7-dev] - 2026-12-06 — Nginx 静态伪装网站与 WebGL 流体背景
 
 ### Added
-- 为 WS-Nginx（1/7）和 XHTTP-Nginx（7/7）增加共用的原创静态技术主题首页，使用 WebGL 2 着色器绘制流体感动态背景。
-- 网站由本地 HTML、CSS、JavaScript 构成，不需要 PHP、数据库、CMS、后台、第三方 CDN、远程字体或统计服务。
-- 增加尊重系统减少动态效果偏好的处理；不支持 WebGL 2 时仍可阅读页面内容。
+- 为 WS-Nginx（1/7）和 XHTTP-Nginx（7/7）增加共用的原创静态技术主题首页，采用经审查、移除追踪与外部链接的 WebGL Fluid Simulation 流体引擎。
+- 网站由本地 HTML、CSS、JavaScript 构成，不需要 PHP、数据库、CMS、后台、第三方 CDN、远程字体或统计服务；流体引擎基于 PavelDoGreat 项目的 MIT 许可代码，并保留第三方许可声明。
+- 移除上游流体项目中的 Google Analytics、移动应用推广、远程社交/应用链接和 dat.GUI 依赖；增加 WebGL 不可用时的静态页面回退。
 - Nginx 首页、CSS 和 JavaScript 使用精确路径匹配；未知路径仍返回 404，WS/XHTTP 转发路径保持原样。
 - 增加静态资源 Git blob SHA-1 完整性校验、部署前外部请求特征检查、暂存目录替换及失败回滚、重复部署跳过机制、root 所有权及只读文件权限。
 - 增加 CSP、X-Content-Type-Options、X-Frame-Options、Referrer-Policy 和 Permissions-Policy 安全响应头。

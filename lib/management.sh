@@ -155,20 +155,27 @@ mgr_cert(){
  ui_title "============================================"
 }
 mgr_backup(){
- local f stamp p; mkdir -p "$MGR_BACKUPS"; chmod 700 "$MGR_BACKUPS"
+ local f stamp p manifest_tmp
+ mkdir -p "$MGR_BACKUPS"; chmod 700 "$MGR_BACKUPS"
  [[ -s "$CONF" && -s "$STATE_FILE" ]] || { echo "配置文件缺失"; return 1; }
  stamp=$(date +%Y%m%d-%H%M%S); f="$MGR_BACKUPS/xray-dual-$stamp.tar.gz"
- local -a paths=(usr/local/etc/xray/config.json etc/xray-dual-protocol/state.json etc/nginx/conf.d/xray-dual.conf ssl/xray.crt ssl/xray.key etc/systemd/system/xray.service.d/dual-protocol.conf usr/local/sbin/xray-dual-cert-reload); local -a keep=()
+ local -a paths=(usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat etc/systemd/system/xray.service etc/systemd/system/xray@.service usr/local/etc/xray/config.json etc/xray-dual-protocol/state.json etc/nginx/conf.d/xray-dual.conf ssl/xray.crt ssl/xray.key etc/systemd/system/xray.service.d/dual-protocol.conf usr/local/sbin/xray-dual-cert-reload); local -a keep=()
  for p in "${paths[@]}"; do [[ -f "/$p" ]] && keep+=("$p"); done
- tar -C / -czf "$f" "${keep[@]}" || { rm -f "$f"; return 1; }
+ manifest_tmp=$(mktemp)
+ { echo "format=2"; if [[ -x /usr/local/bin/xray ]]; then echo "core_installed=yes"; else echo "core_installed=no"; fi; } >"$manifest_tmp"
+ tar -C / -czf "$f" "${keep[@]}" --transform="s|^$(basename "$manifest_tmp")$|xray-dual-protocol-backup-manifest.txt|" -C "$(dirname "$manifest_tmp")" "$(basename "$manifest_tmp")" || { rm -f "$f" "$manifest_tmp"; return 1; }
+ rm -f "$manifest_tmp"
  chmod 600 "$f"; sha256sum "$f" >"$f.sha256"; chmod 600 "$f.sha256"
- echo "备份完成：$f"; echo "备份包含密钥和 UUID，请妥善保管"
+ echo "备份完成：$f"
+ echo "包含：Xray 配置/状态、核心程序与 Geo 数据（如已安装）、systemd 单元、Nginx 配置、TLS 证书及续期 Hook。"
+ echo "备份包含 UUID、REALITY 私钥和 TLS 私钥，请妥善保管"
 }
 mgr_restore_files(){
- local d="$1" p
+ local d="$1" p manifest="$1/xray-dual-protocol-backup-manifest.txt"
  [[ -s "$d/usr/local/etc/xray/config.json" && -s "$d/etc/xray-dual-protocol/state.json" ]] || return 1
  install -D -m 600 "$d/usr/local/etc/xray/config.json" "$CONF"; secure_xray_config || return 1; install -D -m 600 "$d/etc/xray-dual-protocol/state.json" "$STATE_FILE"
  for p in etc/nginx/conf.d/xray-dual.conf ssl/xray.crt ssl/xray.key etc/systemd/system/xray.service.d/dual-protocol.conf usr/local/sbin/xray-dual-cert-reload; do if [[ -f "$d/$p" ]]; then install -D -m 600 "$d/$p" "/$p"; else rm -f "/$p"; fi; done
+ if [[ -f "$manifest" ]]; then for p in usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat etc/systemd/system/xray.service etc/systemd/system/xray@.service; do if [[ -f "$d/$p" ]]; then install -D -m 755 "$d/$p" "/$p"; else rm -f "/$p"; fi; done; fi
 }
 mgr_restore(){
  local -a files=(); local f n=0 choice selected tmp old p

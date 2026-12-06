@@ -43,8 +43,8 @@ let config = {
     COLORFUL: true,
     COLOR_UPDATE_SPEED: 10,
     PAUSED: false,
-    BACK_COLOR: { r: 0, g: 0, b: 0 },
-    TRANSPARENT: true,
+    BACK_COLOR: { r: 7, g: 17, b: 29 },
+    TRANSPARENT: false,
     BLOOM: true,
     BLOOM_ITERATIONS: 6,
     BLOOM_RESOLUTION: 256,
@@ -1534,7 +1534,7 @@ function getTextureScale (texture, width, height) {
 }
 
 function scaleByPixelRatio (input) {
-    let pixelRatio = window.devicePixelRatio || 1;
+    let pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
     return Math.floor(input * pixelRatio);
 }
 

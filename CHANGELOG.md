@@ -1,5 +1,47 @@
 # Changelog
 
+## [2.1.4-dev] - 2026-12-06 — 默认端口调整、彩色交互与路由字段顺序
+
+### Changed
+- 调整五种直连协议的默认监听端口：TCP + REALITY + Vision 为 2053、TCP + TLS + Vision 为 2083、TCP + TLS 为 2087、XHTTP + REALITY 为 2096、XHTTP + TLS 为 8443；仍允许安装时自定义。
+- REALITY 默认端口常量与各协议默认值统一管理，避免提示与实际配置不一致。
+- 规范化生成配置中 `routing` 对象的字段顺序，将 `domainStrategy: IPIfNonMatch` 放在 `rules` 之前；路由规则本身的顺序与匹配行为保持不变。
+- README 同步更新端口表述、REALITY 示例和 Nginx 公网端口说明。
+
+### Added
+- 启用终端彩色输出，采用接近 Mack-A 的分层配色：标题、菜单、提示、成功、警告和错误信息使用不同颜色。
+- 支持通过标准 `NO_COLOR` 环境变量关闭颜色；非交互/重定向输出自动不着色。
+- 管理主菜单、配置选择和修改菜单增加彩色显示。
+
+### Fixed
+- 修复颜色判断中误加反斜杠的问题；此前颜色环境变量判断始终不符合预期，导致 ANSI 颜色未能正常启用。
+- 增加静态回归检查，覆盖五种默认端口、颜色开关及 routing 字段顺序。
+
+### Validation
+- GitHub Actions Bash 语法检查和项目静态检查需在本次提交后核实。
+- 终端颜色显示受 SSH 客户端、终端类型和 NO_COLOR 环境变量影响；不同终端的具体配色效果需在 VPS 上确认。
+- 端口默认值与配置生成由静态检查覆盖；仍需 VPS 实测安装、端口监听和客户端连通。
+
+## [2.1.3-dev] - 2026-12-06 — Nginx 共享公网端口管理与配置输出规范化
+
+### Added
+- WS-Nginx（1/7）与 XHTTP-Nginx（7/7）首次安装任意一种时，可自定义共享公网 HTTPS 端口，默认 443。
+- 将共享 Nginx 公网端口持久化到项目状态文件；后续安装另一种 Nginx 前置协议时自动沿用，不重复询问。
+- 管理菜单增加修改共享 Nginx 公网监听端口的功能；更新时同步修改 Nginx 监听、HTTP 到 HTTPS 跳转和 WS/XHTTP 两种客户端链接。
+- 端口变更成功后重新生成并输出已安装的 Nginx 前置协议链接；直连的其他五种协议不受影响。
+- Nginx 配置列表显示 WS-Nginx / XHTTP-Nginx 实际公网连接端口，而非内部转发端口或 Unix Socket。
+
+### Changed
+- Nginx 前置的 WS 与 XHTTP 聚合在同一个公网 HTTPS server block 中，继续通过独立路径分流。
+- HTTP 自动跳转使用状态文件记录的共享 HTTPS 端口；默认仍为 443。
+- 统一端口输入界面，采用标题/说明与下一行 `端口 [默认值]:` 的交互形式；端口输入提示与安装日志输出分离，避免交错。
+- Xray JSON 顶层字段输出顺序规范为 `log`、`dns`、`inbounds`、`outbounds`、`routing`、`policy`；仅规范可读性，不改变 JSON 对象语义。
+
+### Validation
+- 静态检查覆盖共享端口状态、Nginx listen、HTTP 跳转、客户端链接、管理修改入口和顶层 JSON 字段顺序。
+- GitHub Actions Bash 语法与项目静态检查曾通过；共享端口迁移、Nginx reload 回滚和客户端实际连通仍需 VPS 实测。
+
+
 ## [2.1.2-dev] - 2026-12-06 — 修复 TLS 域名输入校验
 
 ### Fixed

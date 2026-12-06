@@ -75,9 +75,6 @@ let splatStack = [];
 pointers.push(new pointerPrototype());
 
 const { gl, ext } = getWebGLContext(canvas);
-if (!gl || !ext.formatRGBA) {
-    canvas.hidden = true;
-} else {
 
 if (isMobile()) {
     config.DYE_RESOLUTION = 512;
@@ -187,6 +184,9 @@ function supportRenderTextureFormat (gl, internalFormat, format, type) {
 function isMobile () {
     return /Mobi|Android/i.test(navigator.userAgent);
 }
+if (!gl || !ext.formatRGBA) {
+    canvas.hidden = true;
+} else {
 
 function captureScreenshot () {
     let res = getResolution(config.CAPTURE_RESOLUTION);

@@ -1,36 +1,8 @@
-## 版本更新摘要
-
-### 2.1.0-dev：交互式管理面板与运维功能
-
-- 新增持续运行的 13 项主菜单：单项/批量安装、配置查看/修改/卸载、客户端链接/二维码、服务控制、日志、健康检查、证书续期检查、备份与恢复。
-- 新增独立管理模块 `lib/management.sh`；安装脚本从当前开发分支下载并加载该模块。
-- 配置编辑支持重新生成 UUID、修改 TCP 监听端口（WS-Nginx 修改内部端口）、修改 WS/XHTTP 路径，以及修改 REALITY dest/SNI、重新生成 REALITY 密钥和 Short ID。
-- WS-Nginx、XHTTP-Nginx 的路径变更会同步更新 Nginx 聚合路由；Xray 入站、状态文件、Nginx 路由及 XHTTP systemd drop-in 增加跨组件回滚保护。
-- 直连入站新增 Xray 配置与状态文件事务保护；状态文件写入改为临时文件校验后原子替换。
-- 新增备份 SHA256 校验、恢复前快照、Xray/Nginx 配置校验和恢复失败回滚尝试。
-- **功能边界：**证书续期检查依赖 root 用户下的 acme.sh；恢复仅处理项目管理的配置文件。真实 VPS 故障注入、续期和客户端互通仍需实测。
-
-### 2.0.5-dev：配置变更失败回滚保护
-
-- 修改 Xray 配置前先备份原配置。
-- 新配置需通过 JSON 格式和 Xray 配置测试后才会应用。
-- 如果配置测试、Xray 重启或服务运行状态检查失败，脚本会恢复原配置，并尝试重新启动旧服务。
-- Nginx 聚合配置测试或重载失败时，会恢复之前的项目配置，并尝试重新加载旧配置。
-- **验证边界：**上述回滚逻辑仍需在隔离测试 VPS 上进行故障注入验证；静态检查不能代替真实服务恢复测试。
-
-### 2.0.4-dev：安装进度、状态识别与链接汇总
-
-- 主菜单顶部显示七种入站配置的登记和运行状态。
-- 选择“按顺序安装全部七种”后，脚本按 1/7 至 7/7 逐项安装；当前项目通过基础检查后才会继续下一项。
-- 每项安装后检查 Xray 配置和服务状态；WS+Nginx、XHTTP+Nginx 还会检查 Nginx 配置和服务状态。
-- 安装日志实时显示，成功生成的客户端链接会保存，并在流程结束时统一汇总。
-- 任一项目失败时停止后续安装，同时显示已完成项目、当前状态和已保存的链接。
-- **验证边界：**这些检查属于服务端基础验收，不代表客户端已经成功连接；仍需在客户端导入链接并进行实际连通测试。
 # Xray-Dual-Protocol-OneKey
 
 一个基于 [wulabing/Xray_onekey](https://github.com/wulabing/Xray_onekey) 衍生的多入站安装与管理项目，支持七种 VLESS 传输/安全组合，可在同一台 VPS 上独立安装并共存。
 
-> **状态：早期开发版。** 首版脚本和文档已提交，但尚未完成真实 VPS 的完整安装、自动续期、升级回滚及客户端互通验收。请先在测试机验证，不要直接覆盖生产节点。
+> **状态：开发版。** 七种配置已在 Debian 13 VPS 完成基础安装与访问验证；自动续期、故障注入回滚、跨浏览器 WebGL 渲染和所有客户端组合仍需分别验收。生产环境变更前请先备份。
 
 ## 功能
 
@@ -47,13 +19,13 @@
 - TLS 入站共用一个项目域名和 ACME 证书；续期使用统一 hook。
 - 端口占用只报告，不自动 kill 进程；更新 Xray 配置前备份并执行配置测试。
 
-## 当前脚本菜单结构（2.1.0-dev）
+## 当前脚本菜单结构（2.1.7-dev）
 
 以下为当前开发分支的实际菜单。主菜单保持循环运行，完成操作后按回车返回。
 
 ```text
 Xray Dual Protocol OneKey
-版本：2.1.0-dev
+版本：2.1.7-dev
 
 ========== 服务状态 ==========
 Xray       : 运行正常 / 未运行
@@ -82,8 +54,30 @@ TLS 证书   : 有效 / 未安装或无效
 12. 备份配置
 13. 恢复配置
 
+========== Xray 高级优化 ==========
+14. 应用 DNS、流量嗅探与路由优化
+15. 更新 Xray-core
+16. 卸载 Xray-core
+
 0. 退出
 ```
+
+### Nginx 静态伪装网站
+
+WS-Nginx（1/7）和 XHTTP-Nginx（7/7）共用同一个 HTTPS 首页。首次安装任一 Nginx 前置配置时，脚本会部署原创的 FIELDNOTES 技术主题页面：WebGL 2 流体感动态背景、响应式内容卡片和纯静态说明页面。
+
+- 网站源文件位于仓库 `site/`，部署目录为 `/var/www/xray-dual-site`。已有 WS-Nginx/XHTTP-Nginx 安装在重新运行新版脚本时会自动校验资源并补齐首页路由，无需卸载重装协议。
+- ACME HTTP-01 验证仍独立使用 `/var/www/xray-acme`，两者不会混用。
+- 仅 `/`、`/styles.css` 和 `/fluid.js` 提供静态文件；其他未匹配路径继续返回 404。
+- WS 和 XHTTP 各自的随机路径优先按原 Nginx 规则转发，首页不会接管代理流量。
+- 不安装 PHP、数据库、WordPress/CMS 或后台；不加载远程 CDN、字体、统计、分析或广告脚本。流体引擎作为本地 JavaScript 文件提供，浏览器端动画不发起网络请求。
+- 静态资源下载后会核对 Git blob SHA-1，并检查常见远程请求代码特征；网站文件由 root 管理，目录为 755、文件为 644。
+- 设置严格的内容安全策略和常见安全响应头。浏览器不支持 WebGL 2 时仍能显示正文；启用“减少动态效果”时背景动画停止。
+- 单独卸载 WS-Nginx 或 XHTTP-Nginx 时保留另一项仍使用的网站。网站目录会保留，不随单项卸载自动删除。
+
+页面文案与布局为本项目原创；流体模拟核心基于 [PavelDoGreat/WebGL-Fluid-Simulation](https://github.com/PavelDoGreat/WebGL-Fluid-Simulation) 的 MIT 许可代码，并保留原始版权声明。已移除其 Google Analytics、移动应用推广、外部社交/应用链接和 dat.GUI 控制面板；不加载上游在线演示的任何远程资源。第三方许可见 `site/THIRD-PARTY-NOTICES`。
+
+部署结构、Nginx 路由、安全响应头、资源完整性检查、备份范围和 VPS 验收命令见 [静态伪装网站部署说明](docs/STATIC_SITE.md)。
 
 ### 配置修改范围
 
@@ -97,13 +91,15 @@ TLS 证书   : 有效 / 未安装或无效
 
 ### 备份与恢复范围
 
-备份包括 Xray 主配置、项目状态文件、项目 Nginx 配置、TLS 证书/私钥、项目 systemd drop-in 和证书 reload hook。备份文件设置为仅 root 可读写，并生成 SHA256 校验文件。恢复前会保存当前文件快照，并校验 Xray JSON、Xray 配置和 Nginx 配置；恢复失败时尝试回滚。
+备份包括：Xray 主配置、项目状态文件、静态伪装网站目录（如已部署）、Xray-core 二进制（如已安装）、GeoIP/GeoSite 数据文件、Xray systemd 主服务/模板单元、Xray systemd 主服务单元及完整 drop-in 目录、logrotate 规则、项目 Nginx 配置、TLS 证书/私钥和证书 reload hook。备份文件仅 root 可读写，并生成 SHA256 校验文件；备份格式标记用于兼容旧版仅包含项目配置的备份。
 
-**重要：**备份包含 REALITY 私钥、TLS 私钥、UUID 和客户端链接。请勿公开上传。当前恢复功能仅覆盖上述项目文件，不会恢复整个操作系统、防火墙规则、云安全组或 acme.sh 账户目录。
+恢复前会先备份当前受管理文件，并校验状态 JSON、Xray 配置（仅在核心已安装时）、Nginx 配置；恢复核心文件后会执行 systemd daemon-reload，并按恢复后的核心/服务状态重启和检查。校验或服务恢复失败时尝试回滚配置、核心程序和 Geo 数据。
+
+**重要：**备份包含 REALITY 私钥、TLS 私钥、UUID 和客户端链接，请勿公开上传。备份/恢复不覆盖整个操作系统、系统包数据库、内核、网络/防火墙规则、云安全组、acme.sh 账户目录及其他第三方服务数据。
 
 ### 验证边界
 
-GitHub Actions 的 Bash 语法和静态检查只能证明脚本语法及部分结构检查通过，不等同于真实 VPS 的安装、服务恢复、自动续期或客户端互通验收。尤其是恢复回滚和多入站并存，仍需在隔离 VPS 上进行故障注入和客户端测试。
+GitHub Actions 的 Bash 语法和静态检查只能证明脚本语法及部分结构检查通过，不等同于真实 VPS 的安装、服务恢复、自动续期或所有客户端组合互通验收。2026-12-06 的 Debian 13 VPS 实测已确认 WS 与 XHTTP 代理仍正常；Nginx 首页、`/styles.css`、`/fluid.js` 的 HTTPS HEAD 请求均返回 200，未知路径返回 404，响应中包含预期 MIME 类型和安全响应头。测试使用 `curl -kI`，其中 `-k` 会跳过证书链验证；此项结果不代表证书信任链验收。WebGL 在不同浏览器/GPU 上的实际渲染和触控效果仍需单独目测，恢复回滚和其他客户端组合也仍需继续测试。
 ## 环境要求
 
 ### 支持的系统
@@ -122,7 +118,7 @@ GitHub Actions 的 Bash 语法和静态检查只能证明脚本语法及部分�
 - 一台可使用 root 登录的 Debian/Ubuntu VPS，建议全新系统。
 - 安装前备份已有 Xray、Nginx、证书和防火墙配置。
 - WS TLS 需要域名 A/AAAA 记录指向 VPS，公网 TCP 80、443 可访问。
-- REALITY 需要选择有效的 dest 域名及端口；默认监听 TCP 8443。
+- REALITY 需要选择有效的 dest 域名及端口；TCP + REALITY + Vision 默认监听 TCP 2053，XHTTP + REALITY 默认监听 TCP 2096。
 - 在云厂商安全组和系统防火墙中放行实际使用的 TCP 端口。
 - 保证系统时间和 DNS 正常，并具备基本 Linux 命令行知识。
 
@@ -142,7 +138,7 @@ GitHub Actions 的 Bash 语法和静态检查只能证明脚本语法及部分�
 6. VLESS + XHTTP + TLS（Xray 直连）。
 7. VLESS + XHTTP + TLS + Nginx（Nginx 前置，Xray 通过 Unix Socket 接收转发）。
 
-第 1、7 项共用 Nginx 的 TCP/443，使用不同路径；其余五项使用独立 Xray 监听端口。所有 TLS 入站共用首次设置的域名和证书。默认端口仅作为建议值，脚本会检查端口占用。
+第 1、7 项共用一个 Nginx 公网 HTTPS 监听端口（默认 TCP/443，可在首次安装任一 Nginx 前置配置时自定义），使用不同路径；另一种 Nginx 前置配置会自动沿用已保存的端口。端口保存在 `/etc/xray-dual-protocol/state.json`，重新运行脚本不会丢失。其余五项使用独立 Xray 监听端口。所有 TLS 入站共用首次设置的域名和证书。默认端口仅作为建议值，脚本会检查端口占用；自定义端口需在 VPS 防火墙和云厂商安全组放行。
 
 当前七合一开发版位于 `feature/seven-inbound-modes` 分支。请使用下面这个分支专用下载地址；不要把 URL 中的分支改成 `main`，否则会下载到旧版 1.x。以 root 用户执行：
 
@@ -154,19 +150,19 @@ wget -N -O install.sh "https://raw.githubusercontent.com/maike2019/Xray-Dual-Pro
 
 ## REALITY 参数说明
 
-- TCP REALITY + Vision 默认本机监听端口为 `8443`；XHTTP + REALITY 默认本机监听端口为 `8446`。这是客户端连接 VPS 时使用的端口。
+- TCP + REALITY + Vision 默认本机监听端口为 `2053`；TCP + TLS + Vision 为 `2083`；TCP + TLS 为 `2087`；XHTTP + REALITY 为 `2096`；XHTTP + TLS 为 `8443`。这些都是客户端连接 VPS 时使用的端口，可在安装时自定义。
 - `dest` 只填写目标主机名，不要带端口，例如 `www.calstatela.edu`。下一步单独询问目标端口，默认 `443`，两项组合后才是 `www.calstatela.edu:443`。
 - `SNI` 只填写主机名，默认沿用 dest；通常应与目标站点证书接受的名称相符。
 - REALITY 参数输入示例（按提示逐项输入）：
 
   ```text
-  本机监听端口 [8443]（客户端连接 VPS 时使用的端口）: [回车，采用 8443]
+  本机监听端口 [2053]（客户端连接 VPS 时使用的端口）: [回车，采用 2053]
   REALITY dest 主机名（只填域名/IP，不含端口）: www.calstatela.edu
   dest 端口 [443]（目标网站端口，通常为 443）: [回车，采用 443]
   SNI [www.calstatela.edu]（留空则使用 dest 主机名）: [回车，采用默认值]
   ```
 
-  因此本例对应：VPS 监听端口 `8443`，REALITY target/dest 为 `www.calstatela.edu:443`，SNI 为 `www.calstatela.edu`。不要把 `:8443` 追加到 dest。
+  因此本例对应：VPS 监听端口 `2053`，REALITY target/dest 为 `www.calstatela.edu:443`，SNI 为 `www.calstatela.edu`。不要把 `:2053` 追加到 dest。
 - Private Key 只保存在服务端；Xray 26.x 输出的 `Password (PublicKey)` 是客户端使用的公钥，不能与 Private Key 混淆。
 - REALITY target 的 TLS/ALPN 特征只是筛选条件之一；优先核对目标 IP/ASN 与站点证书。避免把 Cloudflare 等大型 CDN 的前端 IP 当作首选 target，因为未通过 REALITY 认证的流量会回落转发到 target。
 - 只有 TCP + REALITY + Vision 使用 `xtls-rprx-vision`；XHTTP + REALITY 不配置 Vision flow。
@@ -245,19 +241,25 @@ nginx -t                   # 检查 Nginx 配置
 
 | 路径 | 说明 |
 | --- | --- |
+| `site/`（仓库内） | 伪装网站源文件：HTML、CSS、WebGL JavaScript 和许可文件 |
+| `/var/www/xray-dual-site/` | VPS 上部署的静态伪装网站根目录（root:root，目录 755、文件 644） |
+| `/var/www/xray-dual-site/index.html` | 网站首页 |
+| `/var/www/xray-dual-site/styles.css` | 本地样式表 |
+| `/var/www/xray-dual-site/fluid.js` | 本地 WebGL 流体模拟脚本 |
+| `/var/www/xray-dual-site/.xray-dual-site-managed` | 项目管理标记；用于识别并保护非项目网站目录 |
+| `/var/www/xray-acme/` | 独立的 ACME HTTP-01 webroot，不与网站根目录混用 |
 | `/usr/local/etc/xray/config.json` | Xray 主配置 |
 | `/etc/nginx/` | Nginx 配置目录 |
-| `/etc/nginx/conf.d/xray-dual.conf` | 项目生成的站点配置 |
-| `/var/www/xray-acme/` | ACME HTTP-01 webroot |
+| `/etc/nginx/conf.d/xray-dual.conf` | 项目生成的 HTTP-01、HTTPS 静态路由及 WS/XHTTP 转发配置 |
 | `/ssl/xray.key` | TLS 私钥 |
 | `/ssl/xray.crt` | TLS fullchain 证书 |
-| `/etc/xray-dual-protocol/state.json` | 项目入站登记、共享域名和路径记录 |
+| `/etc/xray-dual-protocol/state.json` | 项目入站登记、共享域名、Nginx 公网端口和路径记录 |
 | `/usr/local/sbin/xray-dual-cert-reload` | 证书续期 hook |
 | `/run/xray-dual/xhttp.sock` | XHTTP + Nginx 的 Unix Socket（仅安装第 7 项时创建） |
 | `/usr/local/share/xray/geoip.dat` | 可选 GeoIP 数据文件 |
 | `/usr/local/share/xray/geosite.dat` | 可选 GeoSite 数据文件 |
 
-说明：geoip.dat 和 geosite.dat 是数据文件，不是目录。首版脚本尚未自动下载/更新它们；若手动放置，请确保 Xray 配置引用路径一致。
+网站详细结构与验收方法见 [docs/STATIC_SITE.md](docs/STATIC_SITE.md)。geoip.dat 和 geosite.dat 是数据文件，不是目录；请确保 Xray 配置引用路径一致。
 
 ## 鸣谢
 

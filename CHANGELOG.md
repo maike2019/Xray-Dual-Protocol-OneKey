@@ -22,7 +22,9 @@
 
 ### Validation
 - 静态检查覆盖部署校验、Nginx 精确路由、CSP、资源无远程依赖、备份/恢复和健康检查。
-- GitHub Actions Bash/静态检查通过不等于 WebGL 在所有浏览器上的渲染验收；仍需在 Debian VPS 上检查首页、CSS/JS、未知路径 404、WS/XHTTP 客户端转发及移动端显示。
+- 2026-12-06 在 Debian 13 VPS 实测：WS 与 XHTTP 代理均正常；首页、CSS、JavaScript 的 HTTPS HEAD 请求均返回 HTTP/2 200，MIME 类型和安全响应头正确；未知路径返回 HTTP/2 404。
+- 本次 HTTP 检查使用 `curl -kI --resolve`，可验证指定域名虚拟主机及路由响应，但 `-k` 会跳过证书链校验；跨浏览器/GPU 的 WebGL 渲染、鼠标/触屏交互和减少动态效果仍需单独目测。
+- GitHub Actions Bash/静态检查不能代替浏览器渲染、证书信任链、恢复故障注入或其他客户端组合的实际验收。
 
 ## [2.1.6-dev] - 2026-12-06 — 客户端链接输出名称统一
 

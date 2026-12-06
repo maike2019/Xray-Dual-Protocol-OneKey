@@ -75,7 +75,9 @@ WS-Nginx（1/7）和 XHTTP-Nginx（7/7）共用同一个 HTTPS 首页。首次�
 - 设置严格的内容安全策略和常见安全响应头。浏览器不支持 WebGL 2 时仍能显示正文；启用“减少动态效果”时背景动画停止。
 - 单独卸载 WS-Nginx 或 XHTTP-Nginx 时保留另一项仍使用的网站。网站目录会保留，不随单项卸载自动删除。
 
-页面文案与布局为本项目原创；流体模拟核心基于 [PavelDoGreat/WebGL-Fluid-Simulation](https://github.com/PavelDoGreat/WebGL-Fluid-Simulation) 的 MIT 许可代码，并保留原始版权声明。已移除其 Google Analytics、移动应用推广、外部社交/应用链接和 dat.GUI 控制面板；不加载上游在线演示的任何远程资源。第三方许可见 `site/THIRD-PARTY-NOTICES`。静态页面仍需按浏览器和 Nginx 版本进行实际验收，安全响应头也不能替代系统更新和服务器加固。
+页面文案与布局为本项目原创；流体模拟核心基于 [PavelDoGreat/WebGL-Fluid-Simulation](https://github.com/PavelDoGreat/WebGL-Fluid-Simulation) 的 MIT 许可代码，并保留原始版权声明。已移除其 Google Analytics、移动应用推广、外部社交/应用链接和 dat.GUI 控制面板；不加载上游在线演示的任何远程资源。第三方许可见 `site/THIRD-PARTY-NOTICES`。
+
+部署结构、Nginx 路由、安全响应头、资源完整性检查、备份范围和 VPS 验收命令见 [静态伪装网站部署说明](docs/STATIC_SITE.md)。
 
 ### 配置修改范围
 
@@ -97,7 +99,7 @@ WS-Nginx（1/7）和 XHTTP-Nginx（7/7）共用同一个 HTTPS 首页。首次�
 
 ### 验证边界
 
-GitHub Actions 的 Bash 语法和静态检查只能证明脚本语法及部分结构检查通过，不等同于真实 VPS 的安装、服务恢复、自动续期或客户端互通验收。尤其是恢复回滚和多入站并存，仍需在隔离 VPS 上进行故障注入和客户端测试。
+GitHub Actions 的 Bash 语法和静态检查只能证明脚本语法及部分结构检查通过，不等同于真实 VPS 的安装、服务恢复、自动续期或所有客户端组合互通验收。2026-12-06 的 Debian 13 VPS 实测已确认 WS 与 XHTTP 代理仍正常；Nginx 首页、`/styles.css`、`/fluid.js` 的 HTTPS HEAD 请求均返回 200，未知路径返回 404，响应中包含预期 MIME 类型和安全响应头。测试使用 `curl -kI`，其中 `-k` 会跳过证书链验证；此项结果不代表证书信任链验收。WebGL 在不同浏览器/GPU 上的实际渲染和触控效果仍需单独目测，恢复回滚和其他客户端组合也仍需继续测试。
 ## 环境要求
 
 ### 支持的系统
@@ -239,19 +241,25 @@ nginx -t                   # 检查 Nginx 配置
 
 | 路径 | 说明 |
 | --- | --- |
+| `site/`（仓库内） | 伪装网站源文件：HTML、CSS、WebGL JavaScript 和许可文件 |
+| `/var/www/xray-dual-site/` | VPS 上部署的静态伪装网站根目录（root:root，目录 755、文件 644） |
+| `/var/www/xray-dual-site/index.html` | 网站首页 |
+| `/var/www/xray-dual-site/styles.css` | 本地样式表 |
+| `/var/www/xray-dual-site/fluid.js` | 本地 WebGL 流体模拟脚本 |
+| `/var/www/xray-dual-site/.xray-dual-site-managed` | 项目管理标记；用于识别并保护非项目网站目录 |
+| `/var/www/xray-acme/` | 独立的 ACME HTTP-01 webroot，不与网站根目录混用 |
 | `/usr/local/etc/xray/config.json` | Xray 主配置 |
 | `/etc/nginx/` | Nginx 配置目录 |
-| `/etc/nginx/conf.d/xray-dual.conf` | 项目生成的站点配置 |
-| `/var/www/xray-acme/` | ACME HTTP-01 webroot |
+| `/etc/nginx/conf.d/xray-dual.conf` | 项目生成的 HTTP-01、HTTPS 静态路由及 WS/XHTTP 转发配置 |
 | `/ssl/xray.key` | TLS 私钥 |
 | `/ssl/xray.crt` | TLS fullchain 证书 |
-| `/etc/xray-dual-protocol/state.json` | 项目入站登记、共享域名和路径记录 |
+| `/etc/xray-dual-protocol/state.json` | 项目入站登记、共享域名、Nginx 公网端口和路径记录 |
 | `/usr/local/sbin/xray-dual-cert-reload` | 证书续期 hook |
 | `/run/xray-dual/xhttp.sock` | XHTTP + Nginx 的 Unix Socket（仅安装第 7 项时创建） |
 | `/usr/local/share/xray/geoip.dat` | 可选 GeoIP 数据文件 |
 | `/usr/local/share/xray/geosite.dat` | 可选 GeoSite 数据文件 |
 
-说明：geoip.dat 和 geosite.dat 是数据文件，不是目录。首版脚本尚未自动下载/更新它们；若手动放置，请确保 Xray 配置引用路径一致。
+网站详细结构与验收方法见 [docs/STATIC_SITE.md](docs/STATIC_SITE.md)。geoip.dat 和 geosite.dat 是数据文件，不是目录；请确保 Xray 配置引用路径一致。
 
 ## 鸣谢
 

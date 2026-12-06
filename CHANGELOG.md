@@ -11,6 +11,10 @@
 - 增加 CSP、X-Content-Type-Options、X-Frame-Options、Referrer-Policy 和 Permissions-Policy 安全响应头。
 - 项目备份/恢复与健康检查纳入静态网站目录。
 
+### Fixed
+- 修复 Bash `set -u` 下 Nginx 静态资源 location 中 `$uri` 未转义导致首页配置生成中断的问题；模板现在输出原样的 Nginx 变量。
+- 增加回归检查，确保 ACME、CSS 和 JavaScript 静态资源的 `try_files` 均保留 Nginx 的 `$uri` 变量。
+
 ### Security / Compatibility
 - ACME HTTP-01 webroot 继续独立使用 `/var/www/xray-acme`；伪装网站部署到 `/var/www/xray-dual-site`。
 - 部署遇到同名非空目录且不含项目管理标记时拒绝覆盖，避免破坏用户现有网站。

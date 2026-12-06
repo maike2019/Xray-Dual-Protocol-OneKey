@@ -126,6 +126,13 @@ mgr_health(){
    if [[ -n "$p" ]] && grep -Fq "location ^~ $p" "$NGINX"; then echo "[通过] XHTTP Nginx 路由"; else echo "[失败] XHTTP Nginx 路由缺失"; ((bad+=1)); fi
    if [[ -S "$SOCKET" ]]; then echo "[通过] XHTTP Unix Socket 存在"; else echo "[失败] XHTTP Unix Socket 不存在"; ((bad+=1)); fi
  fi
+ if has ws-nginx || has xhttp-nginx; then
+   if [[ -f "$SITE_ROOT/.xray-dual-site-managed" && -s "$SITE_ROOT/index.html" && -s "$SITE_ROOT/styles.css" && -s "$SITE_ROOT/fluid.js" ]]; then
+     if [[ "$(stat -c '%U:%G:%a' "$SITE_ROOT" 2>/dev/null)" == "root:root:755" && "$(stat -c '%U:%G:%a' "$SITE_ROOT/index.html" 2>/dev/null)" == "root:root:644" ]]; then
+       echo "[通过] 静态伪装网站文件及只读权限"
+     else echo "[失败] 静态网站目录/首页权限不符合 root:root 755/644"; ((bad+=1)); fi
+   else echo "[失败] 静态伪装网站文件缺失或未部署"; ((bad+=1)); fi
+ fi
  echo "健康检查结束，问题数：$bad"
  echo "注意：该检查是本机配置/服务检查，不代表公网链路或客户端握手成功"
  echo "=================================="
@@ -161,7 +168,7 @@ mgr_backup(){
  mkdir -p "$MGR_BACKUPS"; chmod 700 "$MGR_BACKUPS"
  [[ -s "$CONF" && -s "$STATE_FILE" ]] || { echo "配置文件缺失"; return 1; }
  stamp=$(date +%Y%m%d-%H%M%S); f="$MGR_BACKUPS/xray-dual-$stamp.tar.gz"
- local -a paths=(usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat etc/systemd/system/xray.service etc/systemd/system/xray@.service etc/systemd/system/xray.service.d etc/systemd/system/xray@.service.d etc/logrotate.d/xray usr/local/etc/xray/config.json etc/xray-dual-protocol/state.json etc/nginx/conf.d/xray-dual.conf ssl/xray.crt ssl/xray.key usr/local/sbin/xray-dual-cert-reload); local -a keep=()
+ local -a paths=(var/www/xray-dual-site usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat etc/systemd/system/xray.service etc/systemd/system/xray@.service etc/systemd/system/xray.service.d etc/systemd/system/xray@.service.d etc/logrotate.d/xray usr/local/etc/xray/config.json etc/xray-dual-protocol/state.json etc/nginx/conf.d/xray-dual.conf ssl/xray.crt ssl/xray.key usr/local/sbin/xray-dual-cert-reload); local -a keep=()
  for p in "${paths[@]}"; do [[ -e "/$p" ]] && keep+=("$p"); done
  manifest_tmp=$(mktemp)
  { echo "format=2"; if [[ -x /usr/local/bin/xray ]]; then echo "core_installed=yes"; else echo "core_installed=no"; fi; } >"$manifest_tmp"
@@ -177,6 +184,7 @@ mgr_restore_files(){
  local d="$1" p manifest="$1/xray-dual-protocol-backup-manifest.txt"
  [[ -s "$d/usr/local/etc/xray/config.json" && -s "$d/etc/xray-dual-protocol/state.json" ]] || return 1
  install -D -m 600 "$d/usr/local/etc/xray/config.json" "$CONF"; secure_xray_config || return 1; install -D -m 600 "$d/etc/xray-dual-protocol/state.json" "$STATE_FILE"
+ if [[ -d "$d/var/www/xray-dual-site" ]]; then rm -rf /var/www/xray-dual-site; cp -a "$d/var/www/xray-dual-site" /var/www/; fi
  for p in etc/nginx/conf.d/xray-dual.conf ssl/xray.crt ssl/xray.key etc/systemd/system/xray.service.d/dual-protocol.conf usr/local/sbin/xray-dual-cert-reload; do if [[ -f "$d/$p" ]]; then case "$p" in ssl/xray.key) install -D -m 600 "$d/$p" "/$p";; usr/local/sbin/xray-dual-cert-reload) install -D -m 755 "$d/$p" "/$p";; *) install -D -m 644 "$d/$p" "/$p";; esac; else rm -f "/$p"; fi; done
  if [[ -f "$manifest" ]]; then
    rm -rf /etc/systemd/system/xray.service.d /etc/systemd/system/xray@.service.d
@@ -187,7 +195,7 @@ mgr_restore_files(){
    [[ -d "$d/etc/systemd/system/xray@.service.d" ]] && { rm -rf /etc/systemd/system/xray@.service.d; cp -a "$d/etc/systemd/system/xray@.service.d" /etc/systemd/system/; }
  fi
  if [[ -f "$d/etc/logrotate.d/xray" ]]; then install -D -m 644 "$d/etc/logrotate.d/xray" /etc/logrotate.d/xray; else rm -f /etc/logrotate.d/xray; fi
- if [[ -f "$manifest" ]]; then for p in usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat etc/systemd/system/xray.service etc/systemd/system/xray@.service; do if [[ -f "$d/$p" ]]; then case "$p" in usr/local/bin/xray) install -D -m 755 "$d/$p" "/$p";; etc/systemd/system/*) install -D -m 644 "$d/$p" "/$p";; *) install -D -m 644 "$d/$p" "/$p";; esac; else rm -f "/$p"; fi; done; fi
+ if [[ -f "$manifest" ]]; then for p in var/www/xray-dual-site usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat etc/systemd/system/xray.service etc/systemd/system/xray@.service; do if [[ -f "$d/$p" ]]; then case "$p" in usr/local/bin/xray) install -D -m 755 "$d/$p" "/$p";; etc/systemd/system/*) install -D -m 644 "$d/$p" "/$p";; *) install -D -m 644 "$d/$p" "/$p";; esac; else rm -f "/$p"; fi; done; fi
 }
 mgr_restore(){
  local -a files=(); local f n=0 choice selected tmp old p
@@ -203,7 +211,7 @@ mgr_restore(){
  echo "[安全] 先自动备份当前配置，再执行恢复"
  mgr_backup || { echo "恢复前自动备份失败，取消恢复"; return 1; }
  (cd "$MGR_BACKUPS" && sha256sum -c "$(basename "$selected").sha256") || return 1
- while IFS= read -r p; do case "$p" in usr/local/bin/xray|usr/local/share/xray/geoip.dat|usr/local/share/xray/geosite.dat|etc/systemd/system/xray.service|etc/systemd/system/xray@.service|etc/systemd/system/xray.service.d/|etc/systemd/system/xray.service.d/*|etc/systemd/system/xray@.service.d/|etc/systemd/system/xray@.service.d/*|etc/logrotate.d/xray|usr/local/etc/xray/config.json|etc/xray-dual-protocol/state.json|etc/nginx/conf.d/xray-dual.conf|ssl/xray.crt|ssl/xray.key|etc/systemd/system/xray.service.d/dual-protocol.conf|usr/local/sbin/xray-dual-cert-reload|xray-dual-protocol-backup-manifest.txt) ;; *) echo "备份含非预期路径 $p"; return 1;; esac; done < <(tar -tzf "$selected") || return 1
+ while IFS= read -r p; do case "$p" in usr/local/bin/xray|usr/local/share/xray/geoip.dat|usr/local/share/xray/geosite.dat|etc/systemd/system/xray.service|etc/systemd/system/xray@.service|etc/systemd/system/xray.service.d/|etc/systemd/system/xray.service.d/*|etc/systemd/system/xray@.service.d/|etc/systemd/system/xray@.service.d/*|etc/logrotate.d/xray|usr/local/etc/xray/config.json|etc/xray-dual-protocol/state.json|etc/nginx/conf.d/xray-dual.conf|ssl/xray.crt|ssl/xray.key|etc/systemd/system/xray.service.d/dual-protocol.conf|usr/local/sbin/xray-dual-cert-reload|var/www/xray-dual-site/|var/www/xray-dual-site/*|xray-dual-protocol-backup-manifest.txt) ;; *) echo "备份含非预期路径 $p"; return 1;; esac; done < <(tar -tzf "$selected") || return 1
  tmp=$(mktemp -d); old=$(mktemp -d); tar -xzf "$selected" -C "$tmp" || { rm -rf "$tmp" "$old"; return 1; }
  for p in usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat etc/systemd/system/xray.service etc/systemd/system/xray@.service etc/logrotate.d/xray usr/local/etc/xray/config.json etc/xray-dual-protocol/state.json etc/nginx/conf.d/xray-dual.conf ssl/xray.crt ssl/xray.key usr/local/sbin/xray-dual-cert-reload; do if [[ -e "/$p" ]]; then mkdir -p "$old/$(dirname "$p")"; cp -a "/$p" "$old/$p"; fi; done
    for p in etc/systemd/system/xray.service.d etc/systemd/system/xray@.service.d; do if [[ -d "/$p" ]]; then mkdir -p "$old/$(dirname "$p")"; cp -a "/$p" "$old/$p"; fi; done

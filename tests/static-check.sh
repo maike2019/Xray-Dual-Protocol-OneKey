@@ -15,7 +15,7 @@ for needle in 'grpc_pass unix:' 'RuntimeDirectory=xray-dual' 'nginx_aggregate' '
   grep -Fq "$needle" "$SCRIPT"
 done
 
-grep -Fq 'PROJECT_VERSION=2.1.4-dev' "$SCRIPT"
+grep -Fq 'PROJECT_VERSION=2.1.5-dev' "$SCRIPT"
 grep -Fq 'new_uuid(){' "$SCRIPT"
 grep -Fq 'xray uuid' "$SCRIPT"
 grep -q 'source "$MANAGEMENT_LIB"' "$SCRIPT"

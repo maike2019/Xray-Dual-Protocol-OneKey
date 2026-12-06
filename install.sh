@@ -486,8 +486,8 @@ deploy_static_site(){
   fi
   mkdir -p /var/www || return 1
   local expected_index="a84cfb5c29eee93f1031453cb945be4de3663991"
-  local expected_css="77fa84d8e9a391ca8f8f2d971d6eebe555edd63e"
-  local expected_js="7963166b636648dea1fd64761ac8353a5cf1e30b"
+  local expected_css="d97f369797cfb12d75146892cf6041c23b4ca713"
+  local expected_js="ddfa4bed792a89e86f29b8173ac9340c399aea37"
   if [[ -f "$SITE_ROOT/.xray-dual-site-managed" && ! -L "$SITE_ROOT/.xray-dual-site-managed" &&
         -f "$SITE_ROOT/index.html" && ! -L "$SITE_ROOT/index.html" &&
         -f "$SITE_ROOT/styles.css" && ! -L "$SITE_ROOT/styles.css" &&

@@ -458,7 +458,7 @@ nginx_aggregate(){
 server {
  listen 80; listen [::]:80; server_name $d; root $WEBROOT;
  location ^~ /.well-known/acme-challenge/ { default_type "text/plain"; try_files \$uri =404; }
- location / { return 301 https://\$host\$request_uri; }
+ location / { return 301 https://\$host:$np\$request_uri; }
 }
 EOF
   if [[ -n "$wp" || -n "$xpath" ]]; then

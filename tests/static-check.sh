@@ -15,7 +15,7 @@ for needle in 'grpc_pass unix:' 'RuntimeDirectory=xray-dual' 'nginx_aggregate' '
   grep -Fq "$needle" "$SCRIPT"
 done
 
-grep -q '^PROJECT_VERSION=2.1.1-dev$' "$SCRIPT"
+grep -q '^PROJECT_VERSION=2.1.2-dev$' "$SCRIPT"
 grep -q 'source "$MANAGEMENT_LIB"' "$SCRIPT"
 grep -q 'Xray 重启/运行检查失败，已恢复原配置' "$SCRIPT"
 grep -q '新 Nginx 配置测试失败，已恢复原项目配置' "$SCRIPT"

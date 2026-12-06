@@ -132,3 +132,6 @@ grep -Fq '"log":($cfg.log // {})' "$SCRIPT"
 
 
 echo "Static checks passed."
+grep -Fq '修改共享 Nginx 公网监听端口' "$MANAGER"
+grep -Fq 'nginx_aggregate' "$MANAGER"
+grep -Fq 'local_tag in ws-nginx xhttp-nginx' "$MANAGER"

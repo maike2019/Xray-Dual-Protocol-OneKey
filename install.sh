@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 # Derived from wulabing/Xray_onekey; MIT License.
 set -Eeuo pipefail
+
+# Generate a fresh UUID for each VLESS client.
+new_uuid(){
+  if command -v xray >/dev/null 2>&1; then
+    xray uuid
+  else
+    cat /proc/sys/kernel/random/uuid
+  fi
+}
+
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 PROJECT_VERSION=2.1.2-dev
 XRAY_DIR=/usr/local/etc/xray

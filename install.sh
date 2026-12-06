@@ -44,7 +44,7 @@ ok(){ ui_ok "$*"; }
 die(){ ui_error "$*"; exit 1; }
 ask_input(){
   local variable="$1" label="$2" explanation="$3" default="${4-}" value
-  printf '%s\n' "$explanation"
+  printf '%s\n' "$explanation" >&2
   if [[ -n "$default" ]]; then printf '%s [%s]: ' "$label" "$default" >&2
   else printf '%s: ' "$label" >&2; fi
   IFS= read -r value
@@ -153,7 +153,9 @@ normalize_xray_config(){
         . != {"type":"field","ip":["geoip:private"],"outboundTag":"blocked"} and
         . != {"type":"field","protocol":["bittorrent"],"outboundTag":"blocked"}
       )))
-    )
+    ) |
+    . as $cfg |
+    ({"log":($cfg.log // {}),"dns":($cfg.dns // {}),"inbounds":($cfg.inbounds // []),"outbounds":($cfg.outbounds // []),"routing":($cfg.routing // {}),"policy":($cfg.policy // {})} + ($cfg|del(.log,.dns,.inbounds,.outbounds,.routing,.policy)))
   ' "$1"
 }
 apply_config(){
@@ -363,7 +365,7 @@ state_del(){
   rm -f "$f"
 }
 make_saved_link(){
-  local t="$1" id path port sni sid pbk domain ip encoded
+  local t="$1" id path port sni sid pbk domain ip encoded nginx_port
   id=$(jq -r --arg t "$t" '.inbounds[$t].uuid // ""' "$STATE_FILE")
   path=$(jq -r --arg t "$t" '.inbounds[$t].path // ""' "$STATE_FILE")
   port=$(jq -r --arg t "$t" '.inbounds[$t].port // ""' "$STATE_FILE")
@@ -371,9 +373,10 @@ make_saved_link(){
   sid=$(jq -r --arg t "$t" '.inbounds[$t].sid // ""' "$STATE_FILE")
   pbk=$(jq -r --arg t "$t" '.inbounds[$t].pbk // ""' "$STATE_FILE")
   domain=$(jq -r '.domain // ""' "$STATE_FILE")
+  nginx_port=$(jq -r '.nginx_port // 443' "$STATE_FILE")
   encoded=$(jq -rn --arg p "$path" '$p|@uri')
   case "$t" in
-    ws-nginx)      printf 'vless://%s@%s:443?encryption=none&security=tls&type=ws&host=%s&path=%s#WS-TLS-Nginx\n' "$id" "$domain" "$domain" "$encoded";;
+    ws-nginx)      printf 'vless://%s@%s:%s?encryption=none&security=tls&type=ws&host=%s&path=%s#WS-TLS-Nginx\n' "$id" "$domain" "$nginx_port" "$domain" "$encoded";;
     tcp-reality-vision)
       ip=$(curl -4fsS --max-time 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
       printf 'vless://%s@%s:%s?encryption=none&flow=xtls-rprx-vision&security=reality&sni=%s&fp=chrome&pbk=%s&sid=%s&type=tcp#TCP-REALITY-Vision\n' "$id" "$ip" "$port" "$sni" "$pbk" "$sid";;
@@ -387,7 +390,7 @@ make_saved_link(){
     xhttp-tls)
       printf 'vless://%s@%s:%s?encryption=none&security=tls&type=xhttp&sni=%s&alpn=h2&path=%s&mode=auto#XHTTP-TLS\n' "$id" "$domain" "$port" "$domain" "$encoded";;
     xhttp-nginx)
-      printf 'vless://%s@%s:443?encryption=none&security=tls&type=xhttp&host=%s&path=%s&mode=stream-one#XHTTP-TLS-Nginx\n' "$id" "$domain" "$domain" "$encoded";;
+      printf 'vless://%s@%s:%s?encryption=none&security=tls&type=xhttp&host=%s&path=%s&mode=stream-one#XHTTP-TLS-Nginx\n' "$id" "$domain" "$nginx_port" "$domain" "$encoded";;
     *) return 1;;
   esac
 }
@@ -435,8 +438,10 @@ EOF
   openssl x509 -in "$CERT" -noout -checkhost "$DOMAIN" >/dev/null 2>&1 || die "证书与 $DOMAIN 不匹配"
 }
 nginx_aggregate(){
-  local d wp wpath xpath t
+  local d wp wpath xpath t np
   d=$(jq -r '.domain // ""' "$STATE_FILE"); [[ -n "$d" ]] || return 0
+  np=$(jq -r '.nginx_port // 443' "$STATE_FILE")
+  valid_port "$np" || { echo "[ERROR] 状态文件中的 Nginx 公网端口无效：$np" >&2; return 1; }
   wp=$(jq -r '.inbounds["ws-nginx"].port // ""' "$STATE_FILE")
   wpath=$(jq -r '.inbounds["ws-nginx"].path // ""' "$STATE_FILE")
   xpath=$(jq -r '.inbounds["xhttp-nginx"].path // ""' "$STATE_FILE")
@@ -452,7 +457,7 @@ EOF
   if [[ -n "$wp" || -n "$xpath" ]]; then
     cat >>"$t" <<EOF
 server {
- listen 443 ssl http2; listen [::]:443 ssl http2; server_name $d;
+ listen $np ssl http2; listen [::]:$np ssl http2; server_name $d;
  ssl_certificate $CERT; ssl_certificate_key $KEY; ssl_protocols TLSv1.2 TLSv1.3;
 EOF
     if [[ -n "$wp" ]]; then cat >>"$t" <<EOF
@@ -492,20 +497,38 @@ EOF
     return 1
   fi
 }
-check_443(){
-  local lines processes
-  lines=$(port_listener_lines 443)
+NGINX_PUBLIC_PORT=443
+ensure_nginx_public_port(){
+  local saved lines processes
+  saved=$(jq -r '.nginx_port // empty' "$STATE_FILE")
+  if [[ -n "$saved" ]]; then
+    NGINX_PUBLIC_PORT="$saved"
+  elif has ws-nginx || has xhttp-nginx; then
+    # Backward compatibility: older installations used TCP/443.
+    NGINX_PUBLIC_PORT=$(awk '/listen[[:space:]].*ssl/ { for (i=1;i<=NF;i++) if ($i=="listen") {v=$(i+1); gsub(/[^0-9]/,"",v); if (v ~ /^[0-9]+$/) {print v; exit}} }' "$NGINX" 2>/dev/null || true)
+    NGINX_PUBLIC_PORT=${NGINX_PUBLIC_PORT:-443}
+  else
+    ui_title "========== Nginx 公网连接端口设置 ==========" >&2
+    ui_info "这是 V2RayN 实际连接 VPS 时使用的公网端口；WS 和 XHTTP 两种 Nginx 前置配置共用此端口。" >&2
+    ui_info "默认端口为 443；直接回车使用默认端口。首次设置后，另一种 Nginx 前置配置会自动沿用。" >&2
+    ask_input NGINX_PUBLIC_PORT "Nginx 公网监听端口" "请输入 1–65535 之间的端口。" "443"
+  fi
+  valid_port "$NGINX_PUBLIC_PORT" || die "Nginx 公网端口无效：请输入 1–65535 之间的数字"
+  lines=$(port_listener_lines "$NGINX_PUBLIC_PORT")
   if [[ -n "$lines" ]]; then
-    processes=$(listener_processes 443)
+    processes=$(listener_processes "$NGINX_PUBLIC_PORT")
     if [[ "$processes" != "nginx" ]]; then
-      printf '%s\n' "$lines" >&2
-      die "TCP/443 已被非 Nginx 服务占用；为避免中断现有服务，停止安装"
+      printf '%s\\n' "$lines" >&2
+      die "TCP/$NGINX_PUBLIC_PORT 已被非 Nginx 服务占用；为避免中断现有服务，停止安装"
     fi
   fi
-  if has ws-nginx || has xhttp-nginx; then
-    [[ -n "$lines" && "$processes" == "nginx" ]] ||
-      die "已有 Nginx 前置入站，但 Nginx 当前未监听 TCP/443"
-  fi
+}
+state_set_nginx_port(){
+  local f
+  f=$(mktemp) || return 1
+  if ! jq --argjson p "$NGINX_PUBLIC_PORT" '.nginx_port=$p' "$STATE_FILE" >"$f"; then rm -f "$f"; return 1; fi
+  install -m 600 "$f" "$STATE_FILE" || { rm -f "$f"; return 1; }
+  rm -f "$f"
 }
 # Cross-component transaction helpers. Snapshot both Xray state and Nginx routes.
 manager_txn_snapshot(){
@@ -533,10 +556,10 @@ manager_txn_commit(){ rm -rf "$TXN_DIR"; }
 
 add_ws2(){
   has ws-nginx && die "WS-Nginx 已安装"
-  check_443
   domain_tls
-  check_443
+  ensure_nginx_public_port
   manager_txn_snapshot
+  state_set_nginx_port || { manager_txn_rollback; die "保存 Nginx 公网端口失败"; }
   local id p path rec ib
   id=$(new_uuid); p=$(shuf -i 12000-50000 -n1); path="/$(openssl rand -hex 12)/"
   rec=$(jq -n --arg id "$id" --arg path "$path" --argjson p "$p" '{uuid:$id,path:$path,port:$p}') || { manager_txn_rollback; return 1; }
@@ -547,13 +570,14 @@ add_ws2(){
     return 1
   fi
   manager_txn_commit
-  echo "vless://$id@$DOMAIN:443?encryption=none&security=tls&type=ws&host=$DOMAIN&path=$(jq -rn --arg p "$path" '$p|@uri')#WS-TLS-Nginx"
+  echo "vless://$id@$DOMAIN:$NGINX_PUBLIC_PORT?encryption=none&security=tls&type=ws&host=$DOMAIN&path=$(jq -rn --arg p "$path" '$p|@uri')#WS-TLS-Nginx"
 }
 add_xhttp_nginx2(){
   has xhttp-nginx && die "XHTTP-Nginx 已安装"
-  check_443
   domain_tls
-  check_443  manager_txn_snapshot
+  ensure_nginx_public_port
+  manager_txn_snapshot
+  state_set_nginx_port || { manager_txn_rollback; die "保存 Nginx 公网端口失败"; }
   mkdir -p /etc/systemd/system/xray.service.d
   cat >/etc/systemd/system/xray.service.d/dual-protocol.conf <<'UNIT'
 [Service]
@@ -572,7 +596,7 @@ UNIT
     return 1
   fi
   manager_txn_commit
-  echo "vless://$id@$DOMAIN:443?encryption=none&security=tls&type=xhttp&host=$DOMAIN&path=$(jq -rn --arg p "$path" '$p|@uri')&mode=stream-one#XHTTP-TLS-Nginx"
+  echo "vless://$id@$DOMAIN:$NGINX_PUBLIC_PORT?encryption=none&security=tls&type=xhttp&host=$DOMAIN&path=$(jq -rn --arg p "$path" '$p|@uri')&mode=stream-one#XHTTP-TLS-Nginx"
 }
 add_direct2(){
   local mode="$1" tag net sec flow def p id path ib rec
@@ -585,8 +609,10 @@ add_direct2(){
   esac
   has "$tag" && die "$tag 已安装"
   [[ "$sec" == tls ]] && domain_tls
-  ui_title "========== 连接端口设置 =========="
-  ask_input p "VPS 监听端口" "这是 V2RayN 实际连接 VPS 时使用的端口。直接回车采用推荐端口。" "$def"
+  ui_title "========== 连接端口设置 ==========" >&2
+  ui_info "这是 V2RayN 实际连接 VPS 时使用的端口。" >&2
+  ui_info "推荐端口：$def；直接回车使用推荐端口，也可以手动输入其他端口。" >&2
+  ask_input p "VPS 监听端口" "请输入 1–65535 之间的端口。" "$def"
   [[ "$p" =~ ^[0-9]+$ ]] && ((p>0&&p<65536)) || die "端口无效"
   ! ss -H -lnt "( sport = :$p )" 2>/dev/null|grep -q . || die "端口 $p 已占用"
   id=$(new_uuid); path="/$(openssl rand -hex 12)/"

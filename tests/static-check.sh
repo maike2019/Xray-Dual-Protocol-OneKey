@@ -68,8 +68,6 @@ grep -Fq 'normalize_domain_input(){' "$SCRIPT"
 grep -Fq 'DOMAIN=$(normalize_domain_input "$DOMAIN")' "$SCRIPT"
 grep -Fq '域名格式无效：请输入不含协议、端口或路径的有效域名' "$SCRIPT"
 
-echo "Static checks passed."
- "$SCRIPT"
 grep -Fq 'new_uuid(){' "$SCRIPT"
 grep -Fq 'xray uuid' "$SCRIPT"
 grep -q 'source "$MANAGEMENT_LIB"' "$SCRIPT"
@@ -131,5 +129,6 @@ grep -Fq 'nginx_port=$(jq -r' "$SCRIPT"
 grep -Fq 'NGINX_PUBLIC_PORT=$((10#$NGINX_PUBLIC_PORT))' "$SCRIPT"
 grep -Fq 'return 301 https://\$host:$np\$request_uri' "$SCRIPT"
 grep -Fq '"log":($cfg.log // {})' "$SCRIPT"
+
 
 echo "Static checks passed."

@@ -485,12 +485,26 @@ deploy_static_site(){
     fi
   fi
   mkdir -p /var/www || return 1
+  local expected_index="a84cfb5c29eee93f1031453cb945be4de3663991"
+  local expected_css="77fa84d8e9a391ca8f8f2d971d6eebe555edd63e"
+  local expected_js="7963166b636648dea1fd64761ac8353a5cf1e30b"
+  if [[ -f "$SITE_ROOT/.xray-dual-site-managed" && ! -L "$SITE_ROOT/.xray-dual-site-managed" &&
+        -f "$SITE_ROOT/index.html" && ! -L "$SITE_ROOT/index.html" &&
+        -f "$SITE_ROOT/styles.css" && ! -L "$SITE_ROOT/styles.css" &&
+        -f "$SITE_ROOT/fluid.js" && ! -L "$SITE_ROOT/fluid.js" ]] &&
+     [[ "$(git_blob_sha1 "$SITE_ROOT/index.html")" == "$expected_index" &&
+        "$(git_blob_sha1 "$SITE_ROOT/styles.css")" == "$expected_css" &&
+        "$(git_blob_sha1 "$SITE_ROOT/fluid.js")" == "$expected_js" ]]; then
+    chown root:root "$SITE_ROOT" "$SITE_ROOT/index.html" "$SITE_ROOT/styles.css" "$SITE_ROOT/fluid.js" "$SITE_ROOT/.xray-dual-site-managed"
+    chmod 755 "$SITE_ROOT"; chmod 644 "$SITE_ROOT/index.html" "$SITE_ROOT/styles.css" "$SITE_ROOT/fluid.js" "$SITE_ROOT/.xray-dual-site-managed"
+    return 0
+  fi
   tmp=$(mktemp -d /var/www/.xray-dual-site.XXXXXX) || return 1
   for file in index.html styles.css fluid.js; do
     case "$file" in
-      index.html) expected="a84cfb5c29eee93f1031453cb945be4de3663991";;
-      styles.css) expected="77fa84d8e9a391ca8f8f2d971d6eebe555edd63e";;
-      fluid.js) expected="7963166b636648dea1fd64761ac8353a5cf1e30b";;
+      index.html) expected="$expected_index";;
+      styles.css) expected="$expected_css";;
+      fluid.js) expected="$expected_js";;
     esac
     if ! curl -fsSL --retry 3 --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 30 "$SITE_BASE_URL/$file" -o "$tmp/$file"; then
       echo "[ERROR] 下载静态网站文件失败：$file" >&2; rm -rf "$tmp"; return 1
@@ -503,15 +517,18 @@ deploy_static_site(){
   if grep -Eiq 'https?://|fetch[[:space:]]*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon' "$tmp"/*; then
     echo "[ERROR] 静态网站包含远程请求或网络通信代码，拒绝部署" >&2; rm -rf "$tmp"; return 1
   fi
-  install -d -o root -g root -m 755 "$SITE_ROOT" || { rm -rf "$tmp"; return 1; }
-  for file in index.html styles.css fluid.js; do
-    [[ ! -L "$SITE_ROOT/$file" ]] || { echo "[ERROR] 静态资源路径是符号链接：$SITE_ROOT/$file" >&2; rm -rf "$tmp"; return 1; }
-    install -o root -g root -m 644 "$tmp/$file" "$SITE_ROOT/$file" || { rm -rf "$tmp"; return 1; }
-  done
-  printf '%s\n' 'Managed by Xray-Dual-Protocol-OneKey; do not edit in place.' >"$SITE_ROOT/.xray-dual-site-managed"
-  chown root:root "$SITE_ROOT" "$SITE_ROOT/.xray-dual-site-managed"
-  chmod 755 "$SITE_ROOT"; chmod 644 "$SITE_ROOT/.xray-dual-site-managed"
-  rm -rf "$tmp"
+  printf '%s\n' 'Managed by Xray-Dual-Protocol-OneKey; do not edit in place.' >"$tmp/.xray-dual-site-managed"
+  chown root:root "$tmp" "$tmp/index.html" "$tmp/styles.css" "$tmp/fluid.js" "$tmp/.xray-dual-site-managed"
+  chmod 755 "$tmp"; chmod 644 "$tmp/index.html" "$tmp/styles.css" "$tmp/fluid.js" "$tmp/.xray-dual-site-managed"
+  local previous="$SITE_ROOT.previous.$$"
+  if [[ -e "$SITE_ROOT" ]]; then
+    mv "$SITE_ROOT" "$previous" || { rm -rf "$tmp"; return 1; }
+  fi
+  if ! mv "$tmp" "$SITE_ROOT"; then
+    [[ -e "$previous" ]] && mv "$previous" "$SITE_ROOT"
+    rm -rf "$tmp"; return 1
+  fi
+  rm -rf "$previous"
 }
 nginx_aggregate(){
   local d wp wpath xpath t np

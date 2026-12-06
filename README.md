@@ -66,7 +66,7 @@ TLS 证书   : 有效 / 未安装或无效
 
 WS-Nginx（1/7）和 XHTTP-Nginx（7/7）共用同一个 HTTPS 首页。首次安装任一 Nginx 前置配置时，脚本会部署原创的 FIELDNOTES 技术主题页面：WebGL 2 流体感动态背景、响应式内容卡片和纯静态说明页面。
 
-- 网站源文件位于仓库 `site/`，部署目录为 `/var/www/xray-dual-site`。
+- 网站源文件位于仓库 `site/`，部署目录为 `/var/www/xray-dual-site`。已有 WS-Nginx/XHTTP-Nginx 安装在重新运行新版脚本时会自动校验资源并补齐首页路由，无需卸载重装协议。
 - ACME HTTP-01 验证仍独立使用 `/var/www/xray-acme`，两者不会混用。
 - 仅 `/`、`/styles.css` 和 `/fluid.js` 提供静态文件；其他未匹配路径继续返回 404。
 - WS 和 XHTTP 各自的随机路径优先按原 Nginx 规则转发，首页不会接管代理流量。

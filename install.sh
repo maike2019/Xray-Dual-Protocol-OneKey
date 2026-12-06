@@ -22,24 +22,33 @@ CERT=$CERTDIR/xray.crt
 KEY=$CERTDIR/xray.key
 STATE=/etc/xray-dual-protocol
 HOOK=/usr/local/sbin/xray-dual-cert-reload
-DEFAULT_REALITY_PORT=8443
+DEFAULT_REALITY_PORT=2053
+DEFAULT_TCP_TLS_VISION_PORT=2083
+DEFAULT_TCP_TLS_PORT=2087
+DEFAULT_XHTTP_REALITY_PORT=2096
+DEFAULT_XHTTP_TLS_PORT=8443
 # Consistent terminal colors; disable them automatically in redirected output.
-if [[ -t 1 && -z "\${NO_COLOR:-}" ]]; then
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
   UI_RESET="$(printf '\033[0m')"
   UI_RED="$(printf '\033[31m')"
   UI_GREEN="$(printf '\033[32m')"
   UI_YELLOW="$(printf '\033[33m')"
   UI_BLUE="$(printf '\033[34m')"
   UI_CYAN="$(printf '\033[36m')"
+  UI_BOLD="$(printf '\033[1m')"
+  UI_DIM="$(printf '\033[2m')"
 else
-  UI_RESET=""; UI_RED=""; UI_GREEN=""; UI_YELLOW=""; UI_BLUE=""; UI_CYAN=""
+  UI_RESET=""; UI_RED=""; UI_GREEN=""; UI_YELLOW=""; UI_BLUE=""; UI_CYAN=""; UI_BOLD=""; UI_DIM=""
 fi
 ui_msg(){ local color="$1"; shift; printf '%b%s%b\n' "$color" "$*" "$UI_RESET"; }
 ui_ok(){ ui_msg "$UI_GREEN" "[成功] $*"; }
 ui_info(){ ui_msg "$UI_CYAN" "[提示] $*"; }
 ui_warn(){ ui_msg "$UI_YELLOW" "[注意] $*"; }
 ui_error(){ ui_msg "$UI_RED" "[失败] $*" >&2; }
-ui_title(){ ui_msg "$UI_BLUE" "$*"; }
+ui_title(){ ui_msg "${UI_BOLD}${UI_CYAN}" "$*"; }
+ui_section(){ ui_msg "${UI_BOLD}${UI_BLUE}" "$*"; }
+ui_menu(){ ui_msg "$UI_GREEN" "$*"; }
+ui_prompt(){ printf '%b%s%b' "$UI_YELLOW" "$1" "$UI_RESET"; }
 ok(){ ui_ok "$*"; }
 die(){ ui_error "$*"; exit 1; }
 ask_input(){
@@ -161,6 +170,8 @@ normalize_xray_config(){
         . != {"type":"field","protocol":["bittorrent"],"outboundTag":"blocked"}
       )))
     ) |
+    .routing as $routing |
+    .routing = ({"domainStrategy":$routing.domainStrategy,"rules":$routing.rules} + ($routing|del(.domainStrategy,.rules))) |
     . as $cfg |
     ({"log":($cfg.log // {}),"dns":($cfg.dns // {}),"inbounds":($cfg.inbounds // []),"outbounds":($cfg.outbounds // []),"routing":($cfg.routing // {}),"policy":($cfg.policy // {})} + ($cfg|del(.log,.dns,.inbounds,.outbounds,.routing,.policy)))
   ' "$1"
@@ -615,11 +626,11 @@ UNIT
 add_direct2(){
   local mode="$1" tag net sec flow def p id path ib rec
   case "$mode" in
-    reality) tag=tcp-reality-vision; net=tcp; sec=reality; flow=xtls-rprx-vision; def=8443;;
-    tlsvision) tag=tcp-tls-vision; net=tcp; sec=tls; flow=xtls-rprx-vision; def=8444;;
-    tls) tag=tcp-tls; net=tcp; sec=tls; flow=""; def=8445;;
-    xreality) tag=xhttp-reality; net=xhttp; sec=reality; flow=""; def=8446;;
-    xtls) tag=xhttp-tls; net=xhttp; sec=tls; flow=""; def=8447;;
+    reality) tag=tcp-reality-vision; net=tcp; sec=reality; flow=xtls-rprx-vision; def=$DEFAULT_REALITY_PORT;;
+    tlsvision) tag=tcp-tls-vision; net=tcp; sec=tls; flow=xtls-rprx-vision; def=$DEFAULT_TCP_TLS_VISION_PORT;;
+    tls) tag=tcp-tls; net=tcp; sec=tls; flow=""; def=$DEFAULT_TCP_TLS_PORT;;
+    xreality) tag=xhttp-reality; net=xhttp; sec=reality; flow=""; def=$DEFAULT_XHTTP_REALITY_PORT;;
+    xtls) tag=xhttp-tls; net=xhttp; sec=tls; flow=""; def=$DEFAULT_XHTTP_TLS_PORT;;
   esac
   has "$tag" && die "$tag 已安装"
   [[ "$sec" == tls ]] && domain_tls

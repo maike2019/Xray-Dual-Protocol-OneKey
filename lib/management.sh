@@ -21,10 +21,11 @@ mgr_status(){
 mgr_select(){
  local i
  for i in "${!MGR_TAGS[@]}"; do
-   if has "${MGR_TAGS[$i]}"; then printf '%d. %s [已安装]\n' "$((i+1))" "${MGR_NAMES[$i]}"
-   else printf '%d. %s [未安装]\n' "$((i+1))" "${MGR_NAMES[$i]}"; fi
+   if has "${MGR_TAGS[$i]}"; then ui_menu "$(printf '%d. %s [已安装]' "$((i+1))" "${MGR_NAMES[$i]}")"
+   else ui_menu "$(printf '%d. %s [未安装]' "$((i+1))" "${MGR_NAMES[$i]}")"; fi
  done
- read -rp "请输入配置编号（1-7）；输入 0 返回： " MGR_CHOICE
+ ui_prompt "请输入配置编号（1-7）；输入 0 返回： "
+ read -r MGR_CHOICE
  [[ "$MGR_CHOICE" == 0 ]] && return 1
  [[ "$MGR_CHOICE" =~ ^[1-7]$ ]] || { echo "编号无效"; return 1; }
  MGR_INDEX=$((MGR_CHOICE-1)); MGR_TAG="${MGR_TAGS[$MGR_INDEX]}"; MGR_NAME="${MGR_NAMES[$MGR_INDEX]}"
@@ -195,13 +196,14 @@ mgr_modify(){
  mgr_select || return
  has "$MGR_TAG" || { echo "配置未安装"; return 1; }
  jq -e --arg t "$MGR_TAG" '.inbounds[]?|select(.tag==$t)' "$CONF" >/dev/null || { echo "状态与 Xray 入站不一致，拒绝修改"; return 1; }
- echo "修改 $MGR_NAME"
- echo "1. 重新生成 UUID"
- [[ "$MGR_TAG" == xhttp-nginx ]] || echo "2. 修改监听端口（WS-Nginx 为本机内部端口）"
- case "$MGR_TAG" in ws-nginx|xhttp-reality|xhttp-tls|xhttp-nginx) echo "3. 修改传输路径";; esac
- case "$MGR_TAG" in tcp-reality-vision|xhttp-reality) echo "4. 修改 REALITY dest / SNI"; echo "5. 重新生成 REALITY 密钥和 Short ID";; esac
- case "$MGR_TAG" in ws-nginx|xhttp-nginx) echo "6. 修改共享 Nginx 公网监听端口（WS / XHTTP 前置共用）";; esac
- read -rp "选择（0 返回）: " choice
+ ui_section "修改 $MGR_NAME"
+ ui_menu "1. 重新生成 UUID"
+ [[ "$MGR_TAG" == xhttp-nginx ]] || ui_menu "2. 修改监听端口（WS-Nginx 为本机内部端口）"
+ case "$MGR_TAG" in ws-nginx|xhttp-reality|xhttp-tls|xhttp-nginx) ui_menu "3. 修改传输路径";; esac
+ case "$MGR_TAG" in tcp-reality-vision|xhttp-reality) ui_menu "4. 修改 REALITY dest / SNI"; ui_menu "5. 重新生成 REALITY 密钥和 Short ID";; esac
+ case "$MGR_TAG" in ws-nginx|xhttp-nginx) ui_menu "6. 修改共享 Nginx 公网监听端口（WS / XHTTP 前置共用）";; esac
+ ui_prompt "选择（0 返回）: "
+ read -r choice
  [[ "$choice" == 0 ]] && return
  local tmp st value tag="$MGR_TAG" oldport dest dp sni sid
  tmp=$(mktemp); st=$(mktemp)
@@ -328,12 +330,13 @@ menu_v2(){
  local c
  while true; do
   clear 2>/dev/null || true; ui_title "Xray Dual Protocol OneKey"; ui_info "版本：$PROJECT_VERSION"; mgr_status
-  ui_title "========== 配置安装 =========="; ui_info "安装前请确认域名已解析，所需端口已在 VPS 防火墙和云安全组放行"; echo "1. 安装单项配置"; echo "2. 按顺序安装全部七种"
-  echo; ui_title "========== 配置管理 =========="; echo "3. 查看所有配置"; echo "4. 修改已有配置"; echo "5. 卸载单项配置"; echo "6. 输出客户端链接"; echo "7. 显示二维码"
-  echo; ui_title "========== 服务管理 =========="; echo "8. 启动 / 停止 / 重启"; echo "9. 查看运行日志"; echo "10. 配置健康检查"
-  echo; ui_title "========== 证书与备份 =========="; echo "11. 证书状态与续期检查"; echo "12. 备份配置"; echo "13. 恢复配置"
-  echo; ui_title "========== Xray 高级优化 =========="; echo "14. 应用 DNS、流量嗅探与路由优化"; echo; echo "0. 退出"
-  read -rp "请选择操作: " c
+  ui_section "========== 配置安装 =========="; ui_info "安装前请确认域名已解析，所需端口已在 VPS 防火墙和云安全组放行"; ui_menu "1. 安装单项配置"; ui_menu "2. 按顺序安装全部七种"
+  echo; ui_section "========== 配置管理 =========="; ui_menu "3. 查看所有配置"; ui_menu "4. 修改已有配置"; ui_menu "5. 卸载单项配置"; ui_menu "6. 输出客户端链接"; ui_menu "7. 显示二维码"
+  echo; ui_section "========== 服务管理 =========="; ui_menu "8. 启动 / 停止 / 重启"; ui_menu "9. 查看运行日志"; ui_menu "10. 配置健康检查"
+  echo; ui_section "========== 证书与备份 =========="; ui_menu "11. 证书状态与续期检查"; ui_menu "12. 备份配置"; ui_menu "13. 恢复配置"
+  echo; ui_section "========== Xray 高级优化 =========="; ui_menu "14. 应用 DNS、流量嗅探与路由优化"; echo; ui_menu "0. 退出"
+  ui_prompt "请选择操作: "
+  read -r c
   case "$c" in 1) mgr_install;; 2) all_v2;; 3) mgr_list;; 4) mgr_modify;; 5) mgr_remove;; 6) mgr_links;; 7) mgr_qr;; 8) mgr_services;; 9) mgr_logs;; 10) mgr_health;; 11) mgr_cert;; 12) mgr_backup;; 13) mgr_restore;; 14) apply_runtime_optimizations;; 0) echo "退出管理菜单"; return 0;; *) echo "无效选项";; esac
   echo; read -rp "按回车返回主菜单..." _
  done

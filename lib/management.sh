@@ -43,14 +43,18 @@ mgr_install(){
 }
 mgr_list(){
  local i t p net st
- printf '%-4s %-28s %-13s %-9s %-8s\n' 编号 配置 状态 端口 传输
+ printf '%-4s %-28s %-13s %-9s %-8s\n' 编号 配置 状态 连接端口 传输
  for i in "${!MGR_TAGS[@]}"; do
   t="${MGR_TAGS[$i]}"
   if ! has "$t"; then st=未安装; p=-; net=-
   elif ! jq -e --arg t "$t" '.inbounds[]?|select(.tag==$t)' "$CONF" >/dev/null; then st=状态不一致; p=-; net=-
   else
    if inbound_health "$t"; then st=服务正常; else st=服务异常; fi
-   p=$(jq -r --arg t "$t" '.inbounds[]?|select(.tag==$t)|(.port//"unix")' "$CONF"|head -n1)
+   if [[ "$t" == ws-nginx || "$t" == xhttp-nginx ]]; then
+     p=$(jq -r '.nginx_port // 443' "$STATE_FILE")
+   else
+     p=$(jq -r --arg t "$t" '.inbounds[]?|select(.tag==$t)|(.port//"unix")' "$CONF"|head -n1)
+   fi
    net=$(jq -r --arg t "$t" '.inbounds[]?|select(.tag==$t)|(.streamSettings.network//"-")' "$CONF"|head -n1)
   fi
   printf '%-4s %-28s %-13s %-9s %-8s\n' "$((i+1))" "${MGR_NAMES[$i]}" "$st" "$p" "$net"

@@ -484,6 +484,7 @@ deploy_static_site(){
       echo "[ERROR] $SITE_ROOT 已存在非本项目管理的网站内容；为避免覆盖用户文件，停止部署" >&2; return 1
     fi
   fi
+  mkdir -p /var/www || return 1
   tmp=$(mktemp -d /var/www/.xray-dual-site.XXXXXX) || return 1
   for file in index.html styles.css fluid.js; do
     case "$file" in
@@ -504,6 +505,7 @@ deploy_static_site(){
   fi
   install -d -o root -g root -m 755 "$SITE_ROOT" || { rm -rf "$tmp"; return 1; }
   for file in index.html styles.css fluid.js; do
+    [[ ! -L "$SITE_ROOT/$file" ]] || { echo "[ERROR] 静态资源路径是符号链接：$SITE_ROOT/$file" >&2; rm -rf "$tmp"; return 1; }
     install -o root -g root -m 644 "$tmp/$file" "$SITE_ROOT/$file" || { rm -rf "$tmp"; return 1; }
   done
   printf '%s\n' 'Managed by Xray-Dual-Protocol-OneKey; do not edit in place.' >"$SITE_ROOT/.xray-dual-site-managed"
@@ -536,15 +538,31 @@ EOF
 server {
  listen $np ssl http2; listen [::]:$np ssl http2; server_name $d;
  root $SITE_ROOT;
- add_header X-Content-Type-Options "nosniff" always;
- add_header X-Frame-Options "DENY" always;
- add_header Referrer-Policy "no-referrer" always;
- add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
- add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'" always;
  ssl_certificate $CERT; ssl_certificate_key $KEY; ssl_protocols TLSv1.2 TLSv1.3;
- location = / { try_files /index.html =404; }
- location = /styles.css { try_files $uri =404; expires 7d; }
- location = /fluid.js { try_files $uri =404; expires 7d; }
+ location = / {
+  try_files /index.html =404;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header X-Frame-Options "DENY" always;
+  add_header Referrer-Policy "no-referrer" always;
+  add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+  add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'" always;
+ }
+ location = /styles.css {
+  try_files $uri =404; expires 7d;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header X-Frame-Options "DENY" always;
+  add_header Referrer-Policy "no-referrer" always;
+  add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+  add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'" always;
+ }
+ location = /fluid.js {
+  try_files $uri =404; expires 7d;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header X-Frame-Options "DENY" always;
+  add_header Referrer-Policy "no-referrer" always;
+  add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+  add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'" always;
+ }
 EOF
     if [[ -n "$wp" ]]; then cat >>"$t" <<EOF
  location = $wpath {

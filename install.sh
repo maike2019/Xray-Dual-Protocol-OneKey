@@ -12,7 +12,7 @@ new_uuid(){
 }
 
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-PROJECT_VERSION=2.1.5-dev
+PROJECT_VERSION=2.1.6-dev
 XRAY_DIR=/usr/local/etc/xray
 CONF=$XRAY_DIR/config.json
 NGINX=/etc/nginx/conf.d/xray-dual.conf
@@ -382,6 +382,18 @@ state_del(){
   install -m 600 "$f" "$STATE_FILE" || { rm -f "$f"; return 1; }
   rm -f "$f"
 }
+protocol_full_name(){
+  case "$1" in
+    ws-nginx) printf '%s' "VLESS + WS + TLS + Nginx";;
+    tcp-reality-vision) printf '%s' "VLESS + TCP + REALITY + Vision";;
+    tcp-tls-vision) printf '%s' "VLESS + TCP + TLS + Vision";;
+    tcp-tls) printf '%s' "VLESS + TCP + TLS";;
+    xhttp-reality) printf '%s' "VLESS + XHTTP + REALITY";;
+    xhttp-tls) printf '%s' "VLESS + XHTTP + TLS";;
+    xhttp-nginx) printf '%s' "VLESS + XHTTP + TLS + Nginx";;
+    *) printf '%s' "$1";;
+  esac
+}
 make_saved_link(){
   local t="$1" id path port sni sid pbk domain ip encoded nginx_port
   id=$(jq -r --arg t "$t" '.inbounds[$t].uuid // ""' "$STATE_FILE")
@@ -646,7 +658,7 @@ add_direct2(){
     local dest dp sni sid
     ui_title "━━━━━━━━━━━━ REALITY 伪装设置 ━━━━━━━━━━━━"
     ui_info "伪装域名是一个真实可访问、支持 HTTPS 的网站；不是你的 VPS 域名。"
-    ui_info "填写示例：www.microsoft.com（请自行确认目标站点适合 REALITY）"
+    ui_info "填写示例：www.calstatela.edu（请自行确认目标站点适合 REALITY）"
     ask_input dest "伪装域名" "只填写域名，不要填写 https:// 或端口。" ""
     [[ "$dest" =~ ^[A-Za-z0-9.-]+$ && "$dest" != .* && "$dest" != *. && "$dest" != *..* ]] ||
       die "伪装域名格式不正确；请只填写网站域名，不要填写端口"
@@ -715,7 +727,7 @@ INSTALL_CURRENT=""
 INSTALL_TEE_PID=""
 declare -a INSTALL_OK_LABELS=()
 install_summary(){
-  local rc="$1" tag link
+  local rc="$1" tag link display_name
   [[ "$INSTALL_MODE" == 1 ]] || return 0
   if [[ -n "$INSTALL_TEE_PID" ]]; then
     exec 3>&- || true
@@ -737,17 +749,18 @@ install_summary(){
   for tag in ws-nginx tcp-reality-vision tcp-tls-vision tcp-tls xhttp-reality xhttp-tls xhttp-nginx; do
     if has "$tag"; then
       link=$(jq -r --arg t "$tag" '.inbounds[$t].link // ""' "$STATE_FILE" 2>/dev/null || true)
+      display_name=$(protocol_full_name "$tag")
       if ! jq -e --arg t "$tag" '.inbounds[]? | select(.tag==$t)' "$CONF" >/dev/null 2>&1; then
-        printf '  [异常] %s（状态记录存在，但 Xray 入站缺失）\n' "$tag"
+        printf '  [异常] %s（状态记录存在，但 Xray 入站缺失）\n' "$display_name"
       elif ! inbound_health "$tag"; then
-        printf '  [服务异常] %s（Xray 或该模式依赖的 Nginx 未正常运行）\n' "$tag"
+        printf '  [服务异常] %s（Xray 或该模式依赖的 Nginx 未正常运行）\n' "$display_name"
       elif [[ -n "$link" ]]; then
-        printf '\n  [已运行] %s\n  %s\n' "$tag" "$link"
+        printf '\n  [已运行] %s\n  %s\n' "$display_name" "$link"
       else
-        printf '  [需检查] %s（配置存在，但客户端链接缺失）\n' "$tag"
+        printf '  [需检查] %s（配置存在，但客户端链接缺失）\n' "$display_name"
       fi
     else
-      printf '  [未安装] %s\n' "$tag"
+      printf '  [未安装] %s\n' "$display_name"
     fi
   done
   echo "================================================"

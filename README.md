@@ -127,7 +127,7 @@ GitHub Actions 的 Bash 语法和静态检查只能证明脚本语法及部分�
 - 一台可使用 root 登录的 Debian/Ubuntu VPS，建议全新系统。
 - 安装前备份已有 Xray、Nginx、证书和防火墙配置。
 - WS TLS 需要域名 A/AAAA 记录指向 VPS，公网 TCP 80、443 可访问。
-- REALITY 需要选择有效的 dest 域名及端口；默认监听 TCP 8443。
+- REALITY 需要选择有效的 dest 域名及端口；TCP + REALITY + Vision 默认监听 TCP 2053，XHTTP + REALITY 默认监听 TCP 2096。
 - 在云厂商安全组和系统防火墙中放行实际使用的 TCP 端口。
 - 保证系统时间和 DNS 正常，并具备基本 Linux 命令行知识。
 
@@ -147,7 +147,7 @@ GitHub Actions 的 Bash 语法和静态检查只能证明脚本语法及部分�
 6. VLESS + XHTTP + TLS（Xray 直连）。
 7. VLESS + XHTTP + TLS + Nginx（Nginx 前置，Xray 通过 Unix Socket 接收转发）。
 
-第 1、7 项共用 Nginx 的 TCP/443，使用不同路径；其余五项使用独立 Xray 监听端口。所有 TLS 入站共用首次设置的域名和证书。默认端口仅作为建议值，脚本会检查端口占用。
+第 1、7 项共用一个 Nginx 公网 HTTPS 监听端口（默认 TCP/443，可在首次安装任一 Nginx 前置配置时自定义），使用不同路径；另一种 Nginx 前置配置会自动沿用已保存的端口。端口保存在 `/etc/xray-dual-protocol/state.json`，重新运行脚本不会丢失。其余五项使用独立 Xray 监听端口。所有 TLS 入站共用首次设置的域名和证书。默认端口仅作为建议值，脚本会检查端口占用；自定义端口需在 VPS 防火墙和云厂商安全组放行。
 
 当前七合一开发版位于 `feature/seven-inbound-modes` 分支。请使用下面这个分支专用下载地址；不要把 URL 中的分支改成 `main`，否则会下载到旧版 1.x。以 root 用户执行：
 
@@ -159,19 +159,19 @@ wget -N -O install.sh "https://raw.githubusercontent.com/maike2019/Xray-Dual-Pro
 
 ## REALITY 参数说明
 
-- TCP REALITY + Vision 默认本机监听端口为 `8443`；XHTTP + REALITY 默认本机监听端口为 `8446`。这是客户端连接 VPS 时使用的端口。
+- TCP + REALITY + Vision 默认本机监听端口为 `2053`；TCP + TLS + Vision 为 `2083`；TCP + TLS 为 `2087`；XHTTP + REALITY 为 `2096`；XHTTP + TLS 为 `8443`。这些都是客户端连接 VPS 时使用的端口，可在安装时自定义。
 - `dest` 只填写目标主机名，不要带端口，例如 `www.calstatela.edu`。下一步单独询问目标端口，默认 `443`，两项组合后才是 `www.calstatela.edu:443`。
 - `SNI` 只填写主机名，默认沿用 dest；通常应与目标站点证书接受的名称相符。
 - REALITY 参数输入示例（按提示逐项输入）：
 
   ```text
-  本机监听端口 [8443]（客户端连接 VPS 时使用的端口）: [回车，采用 8443]
+  本机监听端口 [2053]（客户端连接 VPS 时使用的端口）: [回车，采用 2053]
   REALITY dest 主机名（只填域名/IP，不含端口）: www.calstatela.edu
   dest 端口 [443]（目标网站端口，通常为 443）: [回车，采用 443]
   SNI [www.calstatela.edu]（留空则使用 dest 主机名）: [回车，采用默认值]
   ```
 
-  因此本例对应：VPS 监听端口 `8443`，REALITY target/dest 为 `www.calstatela.edu:443`，SNI 为 `www.calstatela.edu`。不要把 `:8443` 追加到 dest。
+  因此本例对应：VPS 监听端口 `2053`，REALITY target/dest 为 `www.calstatela.edu:443`，SNI 为 `www.calstatela.edu`。不要把 `:2053` 追加到 dest。
 - Private Key 只保存在服务端；Xray 26.x 输出的 `Password (PublicKey)` 是客户端使用的公钥，不能与 Private Key 混淆。
 - REALITY target 的 TLS/ALPN 特征只是筛选条件之一；优先核对目标 IP/ASN 与站点证书。避免把 Cloudflare 等大型 CDN 的前端 IP 当作首选 target，因为未通过 REALITY 认证的流量会回落转发到 target。
 - 只有 TCP + REALITY + Vision 使用 `xtls-rprx-vision`；XHTTP + REALITY 不配置 Vision flow。

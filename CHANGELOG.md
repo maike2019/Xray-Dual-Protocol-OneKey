@@ -7,7 +7,7 @@
 - 网站由本地 HTML、CSS、JavaScript 构成，不需要 PHP、数据库、CMS、后台、第三方 CDN、远程字体或统计服务；流体引擎基于 PavelDoGreat 项目的 MIT 许可代码，并保留第三方许可声明。
 - 移除上游流体项目中的 Google Analytics、移动应用推广、远程社交/应用链接和 dat.GUI 依赖；增加 WebGL 不可用时的静态页面回退。
 - Nginx 首页、CSS 和 JavaScript 使用精确路径匹配；未知路径仍返回 404，WS/XHTTP 转发路径保持原样。
-- 增加静态资源 Git blob SHA-1 完整性校验、部署前外部请求特征检查、暂存目录替换及失败回滚、重复部署跳过机制、root 所有权及只读文件权限。
+- 增加静态资源 Git blob SHA-1 完整性校验、部署前外部请求特征检查、暂存目录替换及失败回滚、重复部署跳过机制、root 所有权及只读文件权限；重新运行脚本时自动迁移已有 Nginx 前置安装。
 - 增加 CSP、X-Content-Type-Options、X-Frame-Options、Referrer-Policy 和 Permissions-Policy 安全响应头。
 - 项目备份/恢复与健康检查纳入静态网站目录。
 

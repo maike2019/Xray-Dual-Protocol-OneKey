@@ -176,8 +176,14 @@ mgr_restore_files(){
  [[ -s "$d/usr/local/etc/xray/config.json" && -s "$d/etc/xray-dual-protocol/state.json" ]] || return 1
  install -D -m 600 "$d/usr/local/etc/xray/config.json" "$CONF"; secure_xray_config || return 1; install -D -m 600 "$d/etc/xray-dual-protocol/state.json" "$STATE_FILE"
  for p in etc/nginx/conf.d/xray-dual.conf ssl/xray.crt ssl/xray.key etc/systemd/system/xray.service.d/dual-protocol.conf usr/local/sbin/xray-dual-cert-reload; do if [[ -f "$d/$p" ]]; then case "$p" in ssl/xray.key) install -D -m 600 "$d/$p" "/$p";; usr/local/sbin/xray-dual-cert-reload) install -D -m 755 "$d/$p" "/$p";; *) install -D -m 644 "$d/$p" "/$p";; esac; else rm -f "/$p"; fi; done
- if [[ -d "$d/etc/systemd/system/xray.service.d" ]]; then rm -rf /etc/systemd/system/xray.service.d; cp -a "$d/etc/systemd/system/xray.service.d" /etc/systemd/system/; fi
- if [[ -d "$d/etc/systemd/system/xray@.service.d" ]]; then rm -rf /etc/systemd/system/xray@.service.d; cp -a "$d/etc/systemd/system/xray@.service.d" /etc/systemd/system/; fi
+ if [[ -f "$manifest" ]]; then
+   rm -rf /etc/systemd/system/xray.service.d /etc/systemd/system/xray@.service.d
+   [[ -d "$d/etc/systemd/system/xray.service.d" ]] && cp -a "$d/etc/systemd/system/xray.service.d" /etc/systemd/system/
+   [[ -d "$d/etc/systemd/system/xray@.service.d" ]] && cp -a "$d/etc/systemd/system/xray@.service.d" /etc/systemd/system/
+ else
+   [[ -d "$d/etc/systemd/system/xray.service.d" ]] && { rm -rf /etc/systemd/system/xray.service.d; cp -a "$d/etc/systemd/system/xray.service.d" /etc/systemd/system/; }
+   [[ -d "$d/etc/systemd/system/xray@.service.d" ]] && { rm -rf /etc/systemd/system/xray@.service.d; cp -a "$d/etc/systemd/system/xray@.service.d" /etc/systemd/system/; }
+ fi
  if [[ -f "$d/etc/logrotate.d/xray" ]]; then install -D -m 644 "$d/etc/logrotate.d/xray" /etc/logrotate.d/xray; else rm -f /etc/logrotate.d/xray; fi
  if [[ -f "$manifest" ]]; then for p in usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat etc/systemd/system/xray.service etc/systemd/system/xray@.service; do if [[ -f "$d/$p" ]]; then case "$p" in usr/local/bin/xray) install -D -m 755 "$d/$p" "/$p";; etc/systemd/system/*) install -D -m 644 "$d/$p" "/$p";; *) install -D -m 644 "$d/$p" "/$p";; esac; else rm -f "/$p"; fi; done; fi
 }

@@ -472,7 +472,7 @@ EOF
 git_blob_sha1(){
   local file="$1" size
   size=$(wc -c <"$file")
-  { printf 'blob %s\\0' "$size"; cat "$file"; } | openssl dgst -sha1 | awk '{print $NF}'
+  { printf 'blob %s\0' "$size"; cat "$file"; } | openssl dgst -sha1 | awk '{print $NF}'
 }
 deploy_static_site(){
   local tmp file expected actual
@@ -499,14 +499,14 @@ deploy_static_site(){
       echo "[ERROR] 静态网站文件完整性校验失败：$file" >&2; rm -rf "$tmp"; return 1
     fi
   done
-  if grep -Eiq 'https?://|fetch[[:space:]]*\\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon' "$tmp"/*; then
+  if grep -Eiq 'https?://|fetch[[:space:]]*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon' "$tmp"/*; then
     echo "[ERROR] 静态网站包含远程请求或网络通信代码，拒绝部署" >&2; rm -rf "$tmp"; return 1
   fi
   install -d -o root -g root -m 755 "$SITE_ROOT" || { rm -rf "$tmp"; return 1; }
   for file in index.html styles.css fluid.js; do
     install -o root -g root -m 644 "$tmp/$file" "$SITE_ROOT/$file" || { rm -rf "$tmp"; return 1; }
   done
-  printf '%s\\n' 'Managed by Xray-Dual-Protocol-OneKey; do not edit in place.' >"$SITE_ROOT/.xray-dual-site-managed"
+  printf '%s\n' 'Managed by Xray-Dual-Protocol-OneKey; do not edit in place.' >"$SITE_ROOT/.xray-dual-site-managed"
   chown root:root "$SITE_ROOT" "$SITE_ROOT/.xray-dual-site-managed"
   chmod 755 "$SITE_ROOT"; chmod 644 "$SITE_ROOT/.xray-dual-site-managed"
   rm -rf "$tmp"

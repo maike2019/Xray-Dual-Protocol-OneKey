@@ -51,11 +51,11 @@ ask_input(){
   printf -v "$variable" '%s' "${value:-$default}"
 }
 ask_port_input(){
-  local variable="$1" label="$2" default="$3" value
+  local variable="$1" label="$2" default="$3" input_value
   printf '%s\n' "$label" >&2
   printf '端口 [%s]: ' "$default" >&2
-  IFS= read -r value
-  printf -v "$variable" '%s' "${value:-$default}"
+  IFS= read -r input_value
+  printf -v "$variable" '%s' "${input_value:-$default}"
 }
 [[ $EUID -eq 0 ]] || die "请以 root 运行"
 backup(){ [[ -e "$1" ]] && cp -a "$1" "$1.bak.$(date +%Y%m%d%H%M%S)"; }

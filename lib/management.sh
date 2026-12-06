@@ -159,8 +159,8 @@ mgr_backup(){
  mkdir -p "$MGR_BACKUPS"; chmod 700 "$MGR_BACKUPS"
  [[ -s "$CONF" && -s "$STATE_FILE" ]] || { echo "配置文件缺失"; return 1; }
  stamp=$(date +%Y%m%d-%H%M%S); f="$MGR_BACKUPS/xray-dual-$stamp.tar.gz"
- local -a paths=(usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat etc/systemd/system/xray.service etc/systemd/system/xray@.service etc/systemd/system/xray.service.d etc/systemd/system/xray@.service.d etc/logrotate.d/xray usr/local/etc/xray/config.json etc/xray-dual-protocol/state.json etc/nginx/conf.d/xray-dual.conf ssl/xray.crt ssl/xray.key etc/systemd/system/xray.service.d/dual-protocol.conf usr/local/sbin/xray-dual-cert-reload); local -a keep=()
- for p in "${paths[@]}"; do [[ -f "/$p" ]] && keep+=("$p"); done
+ local -a paths=(usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat etc/systemd/system/xray.service etc/systemd/system/xray@.service etc/systemd/system/xray.service.d etc/systemd/system/xray@.service.d etc/logrotate.d/xray usr/local/etc/xray/config.json etc/xray-dual-protocol/state.json etc/nginx/conf.d/xray-dual.conf ssl/xray.crt ssl/xray.key usr/local/sbin/xray-dual-cert-reload); local -a keep=()
+ for p in "${paths[@]}"; do [[ -e "/$p" ]] && keep+=("$p"); done
  manifest_tmp=$(mktemp)
  { echo "format=2"; if [[ -x /usr/local/bin/xray ]]; then echo "core_installed=yes"; else echo "core_installed=no"; fi; } >"$manifest_tmp"
  tar -C / -czf "$f" "${keep[@]}" --transform="s|^$(basename "$manifest_tmp")$|xray-dual-protocol-backup-manifest.txt|" -C "$(dirname "$manifest_tmp")" "$(basename "$manifest_tmp")" || { rm -f "$f" "$manifest_tmp"; return 1; }
@@ -197,7 +197,7 @@ mgr_restore(){
  (cd "$MGR_BACKUPS" && sha256sum -c "$(basename "$selected").sha256") || return 1
  while IFS= read -r p; do case "$p" in usr/local/bin/xray|usr/local/share/xray/geoip.dat|usr/local/share/xray/geosite.dat|etc/systemd/system/xray.service|etc/systemd/system/xray@.service|etc/systemd/system/xray.service.d/|etc/systemd/system/xray.service.d/*|etc/systemd/system/xray@.service.d/|etc/systemd/system/xray@.service.d/*|etc/logrotate.d/xray|usr/local/etc/xray/config.json|etc/xray-dual-protocol/state.json|etc/nginx/conf.d/xray-dual.conf|ssl/xray.crt|ssl/xray.key|etc/systemd/system/xray.service.d/dual-protocol.conf|usr/local/sbin/xray-dual-cert-reload|xray-dual-protocol-backup-manifest.txt) ;; *) echo "备份含非预期路径 $p"; return 1;; esac; done < <(tar -tzf "$selected") || return 1
  tmp=$(mktemp -d); old=$(mktemp -d); tar -xzf "$selected" -C "$tmp" || { rm -rf "$tmp" "$old"; return 1; }
- for p in usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat etc/systemd/system/xray.service etc/systemd/system/xray@.service etc/logrotate.d/xray usr/local/etc/xray/config.json etc/xray-dual-protocol/state.json etc/nginx/conf.d/xray-dual.conf ssl/xray.crt ssl/xray.key etc/systemd/system/xray.service.d/dual-protocol.conf usr/local/sbin/xray-dual-cert-reload; do if [[ -e "/$p" ]]; then mkdir -p "$old/$(dirname "$p")"; cp -a "/$p" "$old/$p"; fi; done
+ for p in usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat etc/systemd/system/xray.service etc/systemd/system/xray@.service etc/logrotate.d/xray usr/local/etc/xray/config.json etc/xray-dual-protocol/state.json etc/nginx/conf.d/xray-dual.conf ssl/xray.crt ssl/xray.key usr/local/sbin/xray-dual-cert-reload; do if [[ -e "/$p" ]]; then mkdir -p "$old/$(dirname "$p")"; cp -a "/$p" "$old/$p"; fi; done
    for p in etc/systemd/system/xray.service.d etc/systemd/system/xray@.service.d; do if [[ -d "/$p" ]]; then mkdir -p "$old/$(dirname "$p")"; cp -a "/$p" "$old/$p"; fi; done
    { echo "format=2"; if [[ -x /usr/local/bin/xray ]]; then echo "core_installed=yes"; else echo "core_installed=no"; fi; } >"$old/xray-dual-protocol-backup-manifest.txt"
  if ! mgr_restore_files "$tmp" || ! jq -e '.inbounds|type=="object"' "$STATE_FILE" >/dev/null || ! mgr_restore_core_test || ! nginx -t >/dev/null 2>&1; then mgr_restore_files "$old" || true; rm -rf "$tmp" "$old"; echo "恢复校验失败，已尝试回滚"; return 1; fi
@@ -250,13 +250,16 @@ mgr_uninstall_core(){
  read -rp "如确认卸载，请输入 UNINSTALL XRAY： " confirm
  [[ "$confirm" == "UNINSTALL XRAY" ]] || { ui_info "确认内容不匹配，已取消"; return 0; }
  mgr_backup || { ui_error "卸载前备份失败，取消卸载"; return 1; }
- installer=$(mktemp); dropin_tmp=$(mktemp)
- if ! curl -fsSL --retry 3 https://github.com/XTLS/Xray-install/raw/main/install-release.sh -o "$installer"; then rm -f "$installer" "$dropin_tmp"; ui_error "下载官方卸载脚本失败"; return 1; fi
+ installer=$(mktemp); dropin_tmp=$(mktemp -d)
+ if ! curl -fsSL --retry 3 https://github.com/XTLS/Xray-install/raw/main/install-release.sh -o "$installer"; then rm -f "$installer"; rm -rf "$dropin_tmp"; ui_error "下载官方卸载脚本失败"; return 1; fi
  chmod 700 "$installer"
- if [[ -f /etc/systemd/system/xray.service.d/dual-protocol.conf ]]; then cp -a /etc/systemd/system/xray.service.d/dual-protocol.conf "$dropin_tmp"; fi
+ for p in /etc/systemd/system/xray.service.d /etc/systemd/system/xray@.service.d; do [[ -d "$p" ]] && cp -a "$p" "$dropin_tmp/"; done
+ if [[ -f /etc/logrotate.d/xray ]]; then cp -a /etc/logrotate.d/xray "$dropin_tmp/logrotate-xray"; fi
  systemctl stop xray >/dev/null 2>&1 || true
- if ! bash "$installer" remove; then [[ -s "$dropin_tmp" ]] && install -D -m 644 "$dropin_tmp" /etc/systemd/system/xray.service.d/dual-protocol.conf; systemctl daemon-reload; rm -f "$installer" "$dropin_tmp"; ui_error "官方卸载程序返回失败；请检查 Xray 服务状态"; return 1; fi
- [[ -s "$dropin_tmp" ]] && install -D -m 644 "$dropin_tmp" /etc/systemd/system/xray.service.d/dual-protocol.conf
+ if ! bash "$installer" remove; then for p in xray.service.d xray@.service.d; do [[ -d "$dropin_tmp/$p" ]] && cp -a "$dropin_tmp/$p" /etc/systemd/system/; done
+   [[ -f "$dropin_tmp/logrotate-xray" ]] && install -D -m 644 "$dropin_tmp/logrotate-xray" /etc/logrotate.d/xray; systemctl daemon-reload; rm -f "$installer" "$dropin_tmp"; ui_error "官方卸载程序返回失败；请检查 Xray 服务状态"; return 1; fi
+ for p in xray.service.d xray@.service.d; do [[ -d "$dropin_tmp/$p" ]] && cp -a "$dropin_tmp/$p" /etc/systemd/system/; done
+ [[ -f "$dropin_tmp/logrotate-xray" ]] && install -D -m 644 "$dropin_tmp/logrotate-xray" /etc/logrotate.d/xray
  systemctl daemon-reload; rm -f "$installer" "$dropin_tmp"
  if [[ ! -e /usr/local/bin/xray ]] && ! systemctl list-unit-files | grep -q "^xray\.service"; then ui_ok "Xray-core 已卸载"; ui_info "项目配置、状态、证书和 Nginx 文件已保留；重新安装核心后可继续使用。"; return 0; fi
  ui_error "卸载后仍检测到 Xray 程序或服务单元，请检查卸载结果"; return 1

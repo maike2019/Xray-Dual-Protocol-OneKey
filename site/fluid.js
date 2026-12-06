@@ -27,6 +27,7 @@ SOFTWARE.
 // Simulation section
 
 const canvas = document.getElementsByTagName('canvas')[0];
+const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let config = {
     SIM_RESOLUTION: 128,
@@ -42,7 +43,7 @@ let config = {
     SHADING: true,
     COLORFUL: true,
     COLOR_UPDATE_SPEED: 10,
-    PAUSED: false,
+    PAUSED: prefersReducedMotion,
     BACK_COLOR: { r: 7, g: 17, b: 29 },
     TRANSPARENT: false,
     BLOOM: true,
@@ -1086,7 +1087,8 @@ function update () {
     if (!config.PAUSED)
         step(dt);
     render(null);
-    requestAnimationFrame(update);
+    if (!prefersReducedMotion)
+        requestAnimationFrame(update);
 }
 
 function calcDeltaTime () {
@@ -1420,9 +1422,9 @@ window.addEventListener('touchend', e => {
 });
 
 window.addEventListener('keydown', e => {
-    if (e.code === 'KeyP')
+    if (!prefersReducedMotion && e.code === 'KeyP')
         config.PAUSED = !config.PAUSED;
-    if (e.key === ' ')
+    if (!prefersReducedMotion && e.key === ' ')
         splatStack.push(parseInt(Math.random() * 20) + 5);
 });
 

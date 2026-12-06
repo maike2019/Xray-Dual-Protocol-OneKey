@@ -50,6 +50,13 @@ ask_input(){
   IFS= read -r value
   printf -v "$variable" '%s' "${value:-$default}"
 }
+ask_port_input(){
+  local variable="$1" label="$2" default="$3" value
+  printf '%s\n' "$label" >&2
+  printf '端口 [%s]: ' "$default" >&2
+  IFS= read -r value
+  printf -v "$variable" '%s' "${value:-$default}"
+}
 [[ $EUID -eq 0 ]] || die "请以 root 运行"
 backup(){ [[ -e "$1" ]] && cp -a "$1" "$1.bak.$(date +%Y%m%d%H%M%S)"; }
 valid_port(){ [[ "$1" =~ ^[0-9]+$ ]] && ((10#$1>=1 && 10#$1<=65535)); }
@@ -511,7 +518,7 @@ ensure_nginx_public_port(){
     ui_title "========== Nginx 公网连接端口设置 ==========" >&2
     ui_info "这是 V2RayN 实际连接 VPS 时使用的公网端口；WS 和 XHTTP 两种 Nginx 前置配置共用此端口。" >&2
     ui_info "默认端口为 443；直接回车使用默认端口。首次设置后，另一种 Nginx 前置配置会自动沿用。" >&2
-    ask_input NGINX_PUBLIC_PORT "Nginx 公网监听端口" "请输入 1–65535 之间的端口。" "443"
+    ask_port_input NGINX_PUBLIC_PORT "Nginx 公网监听端口" "443"
   fi
   valid_port "$NGINX_PUBLIC_PORT" || die "Nginx 公网端口无效：请输入 1–65535 之间的数字"
   lines=$(port_listener_lines "$NGINX_PUBLIC_PORT")
@@ -612,8 +619,8 @@ add_direct2(){
   ui_title "========== 连接端口设置 ==========" >&2
   ui_info "这是 V2RayN 实际连接 VPS 时使用的端口。" >&2
   ui_info "推荐端口：$def；直接回车使用推荐端口，也可以手动输入其他端口。" >&2
-  ask_input p "VPS 监听端口" "请输入 1–65535 之间的端口。" "$def"
-  [[ "$p" =~ ^[0-9]+$ ]] && ((p>0&&p<65536)) || die "端口无效"
+  ask_port_input p "VPS 监听端口" "$def"
+  valid_port "$p" || die "端口无效，请输入 1–65535 之间的数字"
   ! ss -H -lnt "( sport = :$p )" 2>/dev/null|grep -q . || die "端口 $p 已占用"
   id=$(new_uuid); path="/$(openssl rand -hex 12)/"
   if [[ "$sec" == reality ]]; then

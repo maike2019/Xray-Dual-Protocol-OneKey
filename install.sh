@@ -12,11 +12,13 @@ new_uuid(){
 }
 
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-PROJECT_VERSION=2.1.6-dev
+PROJECT_VERSION=2.1.7-dev
 XRAY_DIR=/usr/local/etc/xray
 CONF=$XRAY_DIR/config.json
 NGINX=/etc/nginx/conf.d/xray-dual.conf
 WEBROOT=/var/www/xray-acme
+SITE_ROOT=/var/www/xray-dual-site
+SITE_BASE_URL=https://raw.githubusercontent.com/maike2019/Xray-Dual-Protocol-OneKey/feature/seven-inbound-modes/site
 CERTDIR=/ssl
 CERT=$CERTDIR/xray.crt
 KEY=$CERTDIR/xray.key
@@ -467,6 +469,48 @@ EOF
   fi
   openssl x509 -in "$CERT" -noout -checkhost "$DOMAIN" >/dev/null 2>&1 || die "证书与 $DOMAIN 不匹配"
 }
+git_blob_sha1(){
+  local file="$1" size
+  size=$(wc -c <"$file")
+  { printf 'blob %s\\0' "$size"; cat "$file"; } | openssl dgst -sha1 | awk '{print $NF}'
+}
+deploy_static_site(){
+  local tmp file expected actual
+  [[ ! -L "$SITE_ROOT" && ( ! -e "$SITE_ROOT" || -d "$SITE_ROOT" ) ]] || {
+    echo "[ERROR] 静态网站目录不是安全的普通目录：$SITE_ROOT" >&2; return 1;
+  }
+  if [[ -d "$SITE_ROOT" && ! -f "$SITE_ROOT/.xray-dual-site-managed" ]]; then
+    if find "$SITE_ROOT" -mindepth 1 -maxdepth 1 -print -quit | grep -q .; then
+      echo "[ERROR] $SITE_ROOT 已存在非本项目管理的网站内容；为避免覆盖用户文件，停止部署" >&2; return 1
+    fi
+  fi
+  tmp=$(mktemp -d /var/www/.xray-dual-site.XXXXXX) || return 1
+  for file in index.html styles.css fluid.js; do
+    case "$file" in
+      index.html) expected="a84cfb5c29eee93f1031453cb945be4de3663991";;
+      styles.css) expected="77fa84d8e9a391ca8f8f2d971d6eebe555edd63e";;
+      fluid.js) expected="d290ed5ca2b4b28cbc8f4fa70d593aac5fdb68a0";;
+    esac
+    if ! curl -fsSL --retry 3 --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 30 "$SITE_BASE_URL/$file" -o "$tmp/$file"; then
+      echo "[ERROR] 下载静态网站文件失败：$file" >&2; rm -rf "$tmp"; return 1
+    fi
+    actual=$(git_blob_sha1 "$tmp/$file")
+    if [[ "$actual" != "$expected" ]]; then
+      echo "[ERROR] 静态网站文件完整性校验失败：$file" >&2; rm -rf "$tmp"; return 1
+    fi
+  done
+  if grep -Eiq 'https?://|fetch[[:space:]]*\\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon' "$tmp"/*; then
+    echo "[ERROR] 静态网站包含远程请求或网络通信代码，拒绝部署" >&2; rm -rf "$tmp"; return 1
+  fi
+  install -d -o root -g root -m 755 "$SITE_ROOT" || { rm -rf "$tmp"; return 1; }
+  for file in index.html styles.css fluid.js; do
+    install -o root -g root -m 644 "$tmp/$file" "$SITE_ROOT/$file" || { rm -rf "$tmp"; return 1; }
+  done
+  printf '%s\\n' 'Managed by Xray-Dual-Protocol-OneKey; do not edit in place.' >"$SITE_ROOT/.xray-dual-site-managed"
+  chown root:root "$SITE_ROOT" "$SITE_ROOT/.xray-dual-site-managed"
+  chmod 755 "$SITE_ROOT"; chmod 644 "$SITE_ROOT/.xray-dual-site-managed"
+  rm -rf "$tmp"
+}
 nginx_aggregate(){
   local d wp wpath xpath t np
   d=$(jq -r '.domain // ""' "$STATE_FILE"); [[ -n "$d" ]] || return 0
@@ -475,6 +519,9 @@ nginx_aggregate(){
   wp=$(jq -r '.inbounds["ws-nginx"].port // ""' "$STATE_FILE")
   wpath=$(jq -r '.inbounds["ws-nginx"].path // ""' "$STATE_FILE")
   xpath=$(jq -r '.inbounds["xhttp-nginx"].path // ""' "$STATE_FILE")
+  if [[ -n "$wp" || -n "$xpath" ]]; then
+    deploy_static_site || return 1
+  fi
   t=$(mktemp)
   cat >"$t" <<EOF
 # Managed by Xray-Dual-Protocol-OneKey
@@ -488,7 +535,16 @@ EOF
     cat >>"$t" <<EOF
 server {
  listen $np ssl http2; listen [::]:$np ssl http2; server_name $d;
+ root $SITE_ROOT;
+ add_header X-Content-Type-Options "nosniff" always;
+ add_header X-Frame-Options "DENY" always;
+ add_header Referrer-Policy "no-referrer" always;
+ add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+ add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'" always;
  ssl_certificate $CERT; ssl_certificate_key $KEY; ssl_protocols TLSv1.2 TLSv1.3;
+ location = / { try_files /index.html =404; }
+ location = /styles.css { try_files $uri =404; expires 7d; }
+ location = /fluid.js { try_files $uri =404; expires 7d; }
 EOF
     if [[ -n "$wp" ]]; then cat >>"$t" <<EOF
  location = $wpath {

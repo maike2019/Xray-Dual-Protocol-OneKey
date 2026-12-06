@@ -175,7 +175,7 @@ mgr_restore_files(){
  [[ -s "$d/usr/local/etc/xray/config.json" && -s "$d/etc/xray-dual-protocol/state.json" ]] || return 1
  install -D -m 600 "$d/usr/local/etc/xray/config.json" "$CONF"; secure_xray_config || return 1; install -D -m 600 "$d/etc/xray-dual-protocol/state.json" "$STATE_FILE"
  for p in etc/nginx/conf.d/xray-dual.conf ssl/xray.crt ssl/xray.key etc/systemd/system/xray.service.d/dual-protocol.conf usr/local/sbin/xray-dual-cert-reload; do if [[ -f "$d/$p" ]]; then install -D -m 600 "$d/$p" "/$p"; else rm -f "/$p"; fi; done
- if [[ -f "$manifest" ]]; then for p in usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat etc/systemd/system/xray.service etc/systemd/system/xray@.service; do if [[ -f "$d/$p" ]]; then install -D -m 755 "$d/$p" "/$p"; else rm -f "/$p"; fi; done; fi
+ if [[ -f "$manifest" ]]; then for p in usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat etc/systemd/system/xray.service etc/systemd/system/xray@.service; do if [[ -f "$d/$p" ]]; then case "$p" in usr/local/bin/xray) install -D -m 755 "$d/$p" "/$p";; etc/systemd/system/*) install -D -m 644 "$d/$p" "/$p";; *) install -D -m 644 "$d/$p" "/$p";; esac; else rm -f "/$p"; fi; done; fi
 }
 mgr_restore(){
  local -a files=(); local f n=0 choice selected tmp old p
@@ -195,9 +195,9 @@ mgr_restore(){
  tmp=$(mktemp -d); old=$(mktemp -d); tar -xzf "$selected" -C "$tmp" || { rm -rf "$tmp" "$old"; return 1; }
  for p in usr/local/bin/xray usr/local/share/xray/geoip.dat usr/local/share/xray/geosite.dat etc/systemd/system/xray.service etc/systemd/system/xray@.service usr/local/etc/xray/config.json etc/xray-dual-protocol/state.json etc/nginx/conf.d/xray-dual.conf ssl/xray.crt ssl/xray.key etc/systemd/system/xray.service.d/dual-protocol.conf usr/local/sbin/xray-dual-cert-reload; do [[ -f "/$p" ]] && install -D -m 600 "/$p" "$old/$p"; done
    { echo "format=2"; if [[ -x /usr/local/bin/xray ]]; then echo "core_installed=yes"; else echo "core_installed=no"; fi; } >"$old/xray-dual-protocol-backup-manifest.txt"
- if ! mgr_restore_files "$tmp" || ! jq -e '.inbounds|type=="object"' "$STATE_FILE" >/dev/null || ! xray_test >/dev/null 2>&1 || ! nginx -t >/dev/null 2>&1; then mgr_restore_files "$old" || true; rm -rf "$tmp" "$old"; echo "恢复校验失败，已尝试回滚"; return 1; fi
+ if ! mgr_restore_files "$tmp" || ! jq -e '.inbounds|type=="object"' "$STATE_FILE" >/dev/null || { [[ -x /usr/local/bin/xray ]] && ! xray_test >/dev/null 2>&1; } || ! nginx -t >/dev/null 2>&1; then mgr_restore_files "$old" || true; rm -rf "$tmp" "$old"; echo "恢复校验失败，已尝试回滚"; return 1; fi
  systemctl daemon-reload
- if ! systemctl restart xray || ! systemctl is-active --quiet xray || { systemctl is-active --quiet nginx && ! systemctl reload nginx; }; then mgr_restore_files "$old" || true; systemctl daemon-reload; xray_test >/dev/null 2>&1 && systemctl restart xray >/dev/null 2>&1 || true; nginx -t >/dev/null 2>&1 && systemctl reload nginx >/dev/null 2>&1 || true; rm -rf "$tmp" "$old"; echo "服务恢复失败，已尝试回滚"; return 1; fi
+ if { [[ -x /usr/local/bin/xray ]] && { ! systemctl restart xray || ! systemctl is-active --quiet xray; }; } || { systemctl is-active --quiet nginx && ! systemctl reload nginx; }; then mgr_restore_files "$old" || true; systemctl daemon-reload; if [[ -x /usr/local/bin/xray ]]; then xray_test >/dev/null 2>&1 && systemctl restart xray >/dev/null 2>&1 || true; fi; nginx -t >/dev/null 2>&1 && systemctl reload nginx >/dev/null 2>&1 || true; rm -rf "$tmp" "$old"; echo "服务恢复失败，已尝试回滚"; return 1; fi
  rm -rf "$tmp" "$old"; echo "备份恢复完成"
 }
 mgr_xray_version(){

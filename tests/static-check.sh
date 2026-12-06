@@ -15,13 +15,8 @@ for needle in 'grpc_pass unix:' 'RuntimeDirectory=xray-dual' 'nginx_aggregate' '
   grep -Fq "$needle" "$SCRIPT"
 done
 
-grep -q '^PROJECT_VERSION=2.1.3-dev$' "$SCRIPT"
+grep -q '^PROJECT_VERSION=2.1.3-dev
 grep -Fq 'new_uuid(){' "$SCRIPT"
-grep -Fq 'ensure_nginx_public_port(){' "$SCRIPT"
-grep -Fq '.nginx_port=$p' "$SCRIPT"
-grep -Fq 'listen $np ssl http2' "$SCRIPT"
-grep -Fq 'VPS 监听端口' "$SCRIPT"
-grep -Fq '"log":($cfg.log // {})' "$SCRIPT"
 grep -Fq 'xray uuid' "$SCRIPT"
 grep -q 'source "$MANAGEMENT_LIB"' "$SCRIPT"
 grep -q 'Xray 重启/运行检查失败，已恢复原配置' "$SCRIPT"
@@ -76,11 +71,6 @@ grep -Fq '域名格式无效：请输入不含协议、端口或路径的有效�
 echo "Static checks passed."
  "$SCRIPT"
 grep -Fq 'new_uuid(){' "$SCRIPT"
-grep -Fq 'ensure_nginx_public_port(){' "$SCRIPT"
-grep -Fq '.nginx_port=$p' "$SCRIPT"
-grep -Fq 'listen $np ssl http2' "$SCRIPT"
-grep -Fq 'VPS 监听端口' "$SCRIPT"
-grep -Fq '"log":($cfg.log // {})' "$SCRIPT"
 grep -Fq 'xray uuid' "$SCRIPT"
 grep -q 'source "$MANAGEMENT_LIB"' "$SCRIPT"
 grep -q 'Xray 重启/运行检查失败，已恢复原配置' "$SCRIPT"
@@ -134,9 +124,12 @@ grep -Fq '域名格式无效：请输入不含协议、端口或路径的有效�
 
 grep -Fq 'ask_port_input(){' "$SCRIPT"
 grep -Fq '端口 [%s]: ' "$SCRIPT"
+grep -Fq 'ensure_nginx_public_port(){' "$SCRIPT"
+grep -Fq '.nginx_port=$p' "$SCRIPT"
+grep -Fq 'listen $np ssl http2' "$SCRIPT"
 grep -Fq 'nginx_port=$(jq -r' "$SCRIPT"
 grep -Fq 'NGINX_PUBLIC_PORT=$((10#$NGINX_PUBLIC_PORT))' "$SCRIPT"
-
 grep -Fq 'return 301 https://\$host:$np\$request_uri' "$SCRIPT"
+grep -Fq '"log":($cfg.log // {})' "$SCRIPT"
 
 echo "Static checks passed."

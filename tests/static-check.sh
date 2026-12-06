@@ -15,7 +15,7 @@ for needle in 'grpc_pass unix:' 'RuntimeDirectory=xray-dual' 'nginx_aggregate' '
   grep -Fq "$needle" "$SCRIPT"
 done
 
-grep -Fq 'PROJECT_VERSION=2.1.6-dev' "$SCRIPT"
+grep -Fq 'PROJECT_VERSION=2.1.7-dev' "$SCRIPT"
 grep -Fq 'protocol_full_name(){' "$SCRIPT"
 for full_name in 'VLESS + WS + TLS + Nginx' 'VLESS + TCP + REALITY + Vision' 'VLESS + TCP + TLS + Vision' 'VLESS + TCP + TLS' 'VLESS + XHTTP + REALITY' 'VLESS + XHTTP + TLS' 'VLESS + XHTTP + TLS + Nginx'; do
   grep -Fq "$full_name" "$SCRIPT"
@@ -23,6 +23,16 @@ done
 grep -Fq 'protocol_full_name "$t"' "$MANAGER"
 grep -Fq 'www.calstatela.edu' "$SCRIPT"
 ! grep -Fq 'www.microsoft.com' "$SCRIPT"
+grep -Fq 'SITE_ROOT=/var/www/xray-dual-site' "$SCRIPT"
+grep -Fq 'deploy_static_site(){' "$SCRIPT"
+grep -Fq 'git_blob_sha1(){' "$SCRIPT"
+grep -Fq 'location = / { try_files /index.html =404; }' "$SCRIPT"
+grep -Fq 'connect-src '\''none'\'' ' "$SCRIPT"
+grep -Fq 'var/www/xray-dual-site' "$MANAGER"
+grep -Fq '静态伪装网站文件及只读权限' "$MANAGER"
+grep -Fq 'FIELDNOTES' "$ROOT/site/index.html"
+grep -Fq 'getContext('\''webgl2'\'')' "$ROOT/site/fluid.js"
+! grep -Eiq 'https?://|fetch[[:space:]]*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon' "$ROOT/site/index.html" "$ROOT/site/styles.css" "$ROOT/site/fluid.js"
 grep -Fq 'new_uuid(){' "$SCRIPT"
 grep -Fq 'xray uuid' "$SCRIPT"
 grep -q 'source "$MANAGEMENT_LIB"' "$SCRIPT"

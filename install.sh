@@ -12,7 +12,7 @@ new_uuid(){
 }
 
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-PROJECT_VERSION=2.1.2-dev
+PROJECT_VERSION=2.1.3-dev
 XRAY_DIR=/usr/local/etc/xray
 CONF=$XRAY_DIR/config.json
 NGINX=/etc/nginx/conf.d/xray-dual.conf
@@ -521,11 +521,12 @@ ensure_nginx_public_port(){
     ask_port_input NGINX_PUBLIC_PORT "Nginx 公网监听端口" "443"
   fi
   valid_port "$NGINX_PUBLIC_PORT" || die "Nginx 公网端口无效：请输入 1–65535 之间的数字"
+  NGINX_PUBLIC_PORT=$((10#$NGINX_PUBLIC_PORT))
   lines=$(port_listener_lines "$NGINX_PUBLIC_PORT")
   if [[ -n "$lines" ]]; then
     processes=$(listener_processes "$NGINX_PUBLIC_PORT")
     if [[ "$processes" != "nginx" ]]; then
-      printf '%s\\n' "$lines" >&2
+      printf '%s\n' "$lines" >&2
       die "TCP/$NGINX_PUBLIC_PORT 已被非 Nginx 服务占用；为避免中断现有服务，停止安装"
     fi
   fi
@@ -621,6 +622,7 @@ add_direct2(){
   ui_info "推荐端口：$def；直接回车使用推荐端口，也可以手动输入其他端口。" >&2
   ask_port_input p "VPS 监听端口" "$def"
   valid_port "$p" || die "端口无效，请输入 1–65535 之间的数字"
+  p=$((10#$p))
   ! ss -H -lnt "( sport = :$p )" 2>/dev/null|grep -q . || die "端口 $p 已占用"
   id=$(new_uuid); path="/$(openssl rand -hex 12)/"
   if [[ "$sec" == reality ]]; then

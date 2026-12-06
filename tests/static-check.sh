@@ -137,4 +137,6 @@ grep -Fq '端口 [%s]: ' "$SCRIPT"
 grep -Fq 'nginx_port=$(jq -r' "$SCRIPT"
 grep -Fq 'NGINX_PUBLIC_PORT=$((10#$NGINX_PUBLIC_PORT))' "$SCRIPT"
 
+grep -Fq 'return 301 https://\$host:$np\$request_uri' "$SCRIPT"
+
 echo "Static checks passed."
